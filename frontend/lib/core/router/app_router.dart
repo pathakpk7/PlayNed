@@ -472,7 +472,7 @@ final GoRouter appRouter = GoRouter(
 
     // DeepDive Rare-Answer Trivia
     GoRoute(
-      path: '/games/deepdive',
+      path: '/games/deepdive/hub',
       builder: (context, state) => const DeepDiveHomeScreen(),
     ),
     GoRoute(

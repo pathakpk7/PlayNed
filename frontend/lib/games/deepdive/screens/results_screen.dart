@@ -175,7 +175,7 @@ class DeepDiveResultsScreen extends StatelessWidget {
                         label: 'DeepDive Home',
                         icon: Icons.home_outlined,
                         variant: PlayNedButtonVariant.ghost,
-                        onPressed: () => context.go('/games/deepdive'),
+                        onPressed: () => context.go('/games/deepdive/hub'),
                       ),
                     ],
                   ),

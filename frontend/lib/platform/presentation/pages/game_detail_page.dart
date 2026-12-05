@@ -66,7 +66,7 @@ class _GameDetailPageState extends ConsumerState<GameDetailPage> {
     } else if (_game!.id == 'higher_or_lower' || _game!.id == 'higher_lower') {
       context.push('/games/higher_or_lower');
     } else if (_game!.id == 'deepdive') {
-      context.push('/games/deepdive');
+      context.push('/games/deepdive/hub');
     }
   }
 

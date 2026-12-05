@@ -126,11 +126,15 @@ class _PlayNedButtonState extends State<PlayNedButton> {
                   Icon(widget.icon, size: 16, color: fg),
                   const SizedBox(width: 8),
                 ],
-                Text(
-                  widget.label,
-                  style: PlayNedTokens.buttonLabel.copyWith(
-                    color: fg,
-                    letterSpacing: 0.1,
+                Flexible(
+                  child: Text(
+                    widget.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: PlayNedTokens.buttonLabel.copyWith(
+                      color: fg,
+                      letterSpacing: 0.1,
+                    ),
                   ),
                 ),
               ],

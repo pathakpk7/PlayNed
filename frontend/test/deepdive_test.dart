@@ -14,6 +14,7 @@ import 'package:hangman_reimagined/games/deepdive/widgets/answer_input.dart';
 import 'package:hangman_reimagined/games/deepdive/widgets/countdown_timer.dart';
 import 'package:hangman_reimagined/games/deepdive/widgets/leaderboard_widget.dart';
 import 'package:hangman_reimagined/games/deepdive/widgets/question_card.dart';
+import 'package:hangman_reimagined/core/router/app_router.dart';
 import 'package:hangman_reimagined/platform/registry/game_registry.dart';
 
 Widget _wrapWithApp(Widget child, {Size size = const Size(1280, 800)}) {
@@ -277,6 +278,29 @@ void main() {
       expect(find.text('VICTORY • RANK #1'), findsOneWidget);
       expect(find.text('540'), findsWidgets);
       expect(find.byType(DeepDiveLeaderboardWidget), findsOneWidget);
+    });
+
+    testWidgets('Enter DeepDive button on GameDetailPage opens DeepDiveHomeScreen', (tester) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      appRouter.go('/games/deepdive');
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp.router(
+            routerConfig: appRouter,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Enter DeepDive'), findsOneWidget);
+      await tester.tap(find.text('Enter DeepDive'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(DeepDiveHomeScreen), findsOneWidget);
+      expect(find.text('Choose Game Mode'), findsOneWidget);
     });
   });
 }
