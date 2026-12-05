@@ -65,6 +65,8 @@ class _GameDetailPageState extends ConsumerState<GameDetailPage> {
       _showMafiaModeSelector();
     } else if (_game!.id == 'higher_or_lower' || _game!.id == 'higher_lower') {
       context.push('/games/higher_or_lower');
+    } else if (_game!.id == 'deepdive') {
+      context.push('/games/deepdive');
     }
   }
 
@@ -1322,7 +1324,11 @@ class _GameDetailPageState extends ConsumerState<GameDetailPage> {
       );
 
       if (mounted) {
-        context.push('/room/${room.roomCode}');
+        if (_game!.id == 'deepdive') {
+          context.push('/games/deepdive/lobby/${room.roomCode}');
+        } else {
+          context.push('/room/${room.roomCode}');
+        }
       }
     } catch (e) {
       if (mounted) {
@@ -1466,7 +1472,7 @@ class _GameDetailPageState extends ConsumerState<GameDetailPage> {
                         children: [
                           Expanded(
                             child: PlayNedButton(
-                              label: "Pass & play",
+                              label: game.id == 'deepdive' ? "Enter DeepDive" : "Pass & play",
                               icon: Icons.play_circle_fill,
                               variant: PlayNedButtonVariant.primary,
                               customAccent: accent,

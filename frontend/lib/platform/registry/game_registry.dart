@@ -348,6 +348,30 @@ class PlayNedGameRegistry {
         'Consecutive correct predictions compound your score multiplier.',
       ],
     ),
+    const GameMetadata(
+      id: 'deepdive',
+      name: 'DeepDive',
+      tagline: 'Think deeper. Answer smarter. Score higher.',
+      description:
+          'An original rare-answer trivia game where the smartest answer isn\'t always the most obvious one. Submit factually valid answers that fewer players pick to earn up to 100 rarity points per question across Solo Daily Dive, Quick Dive, Friend Challenge, Party, Category, and Endless modes.',
+      category: 'Trivia / Strategy',
+      minPlayers: 1,
+      maxPlayers: 8,
+      supportsLocal: true,
+      supportsOnline: true,
+      supportsTeams: false,
+      estimatedDurationMinutes: 5,
+      accentColor: Color(0xFF0EA5E9),
+      backgroundColor: Color(0xFF0B131E),
+      icon: Icons.waves,
+      rulesSummary: [
+        'Each standard match consists of 7 questions across 15 curated categories.',
+        'Submit one free-text answer per question within the server countdown.',
+        'Every answer is validated for factual accuracy—wrong or blank answers always earn 0 points.',
+        'Rarity Score = 100 × (1 − n/N), rewarding valid answers chosen by fewer players.',
+        'In multiplayer, all answers remain strictly hidden until everyone locks in or time expires.',
+      ],
+    ),
   ];
 
   static GameMetadata? getGame(String id) {

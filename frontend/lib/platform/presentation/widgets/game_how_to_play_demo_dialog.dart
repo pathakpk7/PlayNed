@@ -754,6 +754,37 @@ class _GameHowToPlayDemoDialogState extends State<GameHowToPlayDemoDialog> {
           ],
         );
 
+      case 'deepdive':
+        return const GameDemoData(
+          gameId: 'deepdive',
+          gameName: 'DeepDive',
+          tagline: 'Think deeper. Answer smarter. Score higher.',
+          accentColor: Color(0xFF0EA5E9),
+          steps: [
+            GameDemoStep(
+              title: "Find Rare Valid Answers",
+              description: "Every question has multiple correct answers. Avoid the most obvious pick to earn more rarity points.",
+              icon: Icons.waves,
+              bulletPoints: [
+                "Type any factually valid answer within the 25-second countdown.",
+                "Normalization and aliases match equivalent spellings automatically.",
+                "Invalid or blank answers always receive 0 points.",
+              ],
+            ),
+            GameDemoStep(
+              title: "Rarity Scoring Formula",
+              description: "Score = 100 × (1 − n / N), where n is matching valid answers and N is total valid answers.",
+              icon: Icons.auto_graph,
+              bulletPoints: [
+                "50% match → 50 points. 20% match → 80 points. 5% match → 95 points.",
+                "Solo Daily & Quick Dive compare against real historical player distributions.",
+                "Multiplayer Friend Challenge & Party compute live group rarity in real time.",
+              ],
+              proTip: "Never guess wildly — an obscure but wrong answer scores 0, while a safe correct answer still earns points!",
+            ),
+          ],
+        );
+
       case 'hangman':
         return const GameDemoData(
           gameId: 'hangman',

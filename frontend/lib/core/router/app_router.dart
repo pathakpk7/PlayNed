@@ -22,6 +22,14 @@ import '../../games/bluff/presentation/pages/bluff_game_page.dart';
 import '../../games/spyfall/presentation/pages/spyfall_game_page.dart';
 import '../../games/mafia/presentation/pages/mafia_game_page.dart';
 import '../../games/higher_or_lower/presentation/pages/higher_or_lower_game_page.dart';
+import '../../games/deepdive/screens/deepdive_home_screen.dart';
+import '../../games/deepdive/screens/mode_selection_screen.dart';
+import '../../games/deepdive/screens/daily_dive_screen.dart';
+import '../../games/deepdive/screens/question_screen.dart';
+import '../../games/deepdive/screens/multiplayer_lobby_screen.dart';
+import '../../games/deepdive/screens/multiplayer_game_screen.dart';
+import '../../games/deepdive/screens/leaderboard_screen.dart';
+import '../../games/deepdive/screens/player_statistics_screen.dart';
 import '../../features/home/presentation/pages/home_page.dart';
 import '../../features/game/presentation/pages/game_page.dart';
 import '../../features/game/presentation/pages/level_map_page.dart';
@@ -460,6 +468,62 @@ final GoRouter appRouter = GoRouter(
           localPlayerId: pid,
         );
       },
+    ),
+
+    // DeepDive Rare-Answer Trivia
+    GoRoute(
+      path: '/games/deepdive',
+      builder: (context, state) => const DeepDiveHomeScreen(),
+    ),
+    GoRoute(
+      path: '/games/deepdive/modes',
+      builder: (context, state) => const DeepDiveModeSelectionScreen(),
+    ),
+    GoRoute(
+      path: '/games/deepdive/daily',
+      builder: (context, state) => const DailyDiveScreen(),
+    ),
+    GoRoute(
+      path: '/games/deepdive/play',
+      builder: (context, state) {
+        final mode = state.uri.queryParameters['mode'] ?? 'quick';
+        final category = state.uri.queryParameters['category'];
+        final diff = state.uri.queryParameters['diff'] ?? 'all';
+        final n = int.tryParse(state.uri.queryParameters['n'] ?? '7') ?? 7;
+        final timer = int.tryParse(state.uri.queryParameters['timer'] ?? '25') ?? 25;
+        final replay = state.uri.queryParameters['replay'] == 'true';
+        return DeepDiveQuestionScreen(
+          mode: mode,
+          category: category,
+          difficulty: diff,
+          numQuestions: n,
+          answerTimer: timer,
+          replay: replay,
+        );
+      },
+    ),
+    GoRoute(
+      path: '/games/deepdive/lobby/:code',
+      builder: (context, state) {
+        final code = state.pathParameters['code'] ?? '';
+        return DeepDiveMultiplayerLobbyScreen(roomCode: code);
+      },
+    ),
+    GoRoute(
+      path: '/games/deepdive/multiplayer',
+      builder: (context, state) {
+        final room = state.uri.queryParameters['room'] ?? '';
+        final pid = state.uri.queryParameters['pid'];
+        return DeepDiveMultiplayerGameScreen(roomCode: room, localPlayerId: pid);
+      },
+    ),
+    GoRoute(
+      path: '/games/deepdive/leaderboard',
+      builder: (context, state) => const DeepDiveLeaderboardScreen(),
+    ),
+    GoRoute(
+      path: '/games/deepdive/stats',
+      builder: (context, state) => const DeepDivePlayerStatisticsScreen(),
     ),
 
     // Hangman Reimagined Dedicated Views (Preserved 100%)

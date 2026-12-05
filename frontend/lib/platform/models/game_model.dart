@@ -79,6 +79,8 @@ class GameMetadata {
       case 'rotate_right':
       case 'cached':
         return Icons.rotate_right;
+      case 'waves':
+        return Icons.waves;
       default:
         return Icons.sports_esports;
     }

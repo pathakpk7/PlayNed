@@ -30,6 +30,7 @@ KNOWN_SECTIONS = {
     "spyfall": ["classic", "local_pass_and_play", "multiplayer"],
     "mafia": ["classic", "local_pass_and_play", "multiplayer"],
     "higher_or_lower": ["classic", "quick", "extended", "local_pass_and_play", "multiplayer"],
+    "deepdive": ["daily", "quick", "category", "endless", "friend_challenge", "party"],
 }
 
 @router.post("/record", response_model=GameSectionStatItem)

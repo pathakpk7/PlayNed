@@ -14,6 +14,7 @@ from backend.app.games.bluff.engine import BluffEngine, BLUFF_METADATA
 from backend.app.games.spyfall.engine import SpyfallEngine, SPYFALL_METADATA
 from backend.app.games.mafia.engine import MafiaEngine, MAFIA_METADATA
 from backend.app.games.higher_or_lower.engine import HigherOrLowerEngine, HIGHER_OR_LOWER_METADATA
+from backend.app.games.deepdive.engine import DeepDiveEngine, DEEPDIVE_METADATA
 
 class GameRegistry:
     def __init__(self):
@@ -35,6 +36,7 @@ class GameRegistry:
         self.register_game(SPYFALL_METADATA, SpyfallEngine())
         self.register_game(MAFIA_METADATA, MafiaEngine())
         self.register_game(HIGHER_OR_LOWER_METADATA, HigherOrLowerEngine())
+        self.register_game(DEEPDIVE_METADATA, DeepDiveEngine())
 
     def register_game(self, metadata: GameMetadata, engine: BaseGameEngine):
         self._games[metadata.id] = (metadata, engine)

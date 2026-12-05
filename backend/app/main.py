@@ -2,7 +2,8 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from backend.app.config import settings
 from backend.app.database import engine, Base, init_db
-from backend.app.routers import auth, game, profile, codex, multiplayer, platform_games, platform_rooms, platform_ws, stats
+from backend.app.games.deepdive import models as deepdive_models  # noqa: F401
+from backend.app.routers import auth, game, profile, codex, multiplayer, platform_games, platform_rooms, platform_ws, stats, deepdive
 
 # Initialize Database Tables & Migrations
 init_db()
@@ -35,6 +36,7 @@ app.include_router(platform_games.router, prefix=settings.API_V1_STR)
 app.include_router(platform_rooms.router, prefix=settings.API_V1_STR)
 app.include_router(platform_ws.router, prefix=settings.API_V1_STR)
 app.include_router(stats.router, prefix=settings.API_V1_STR)
+app.include_router(deepdive.router, prefix=settings.API_V1_STR)
 
 @app.get("/")
 def root():

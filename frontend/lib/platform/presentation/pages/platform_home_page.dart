@@ -30,6 +30,7 @@ class _PlatformHomePageState extends ConsumerState<PlatformHomePage> {
 
   final List<String> _categories = [
     'All',
+    'Trivia',
     'Board',
     'Strategy',
     'Word & Puzzle',
@@ -81,10 +82,12 @@ class _PlatformHomePageState extends ConsumerState<PlatformHomePage> {
     return _games.where((g) {
       final cat = g.category.toLowerCase();
       switch (_selectedCategory) {
+        case 'Trivia':
+          return cat.contains('trivia') || g.id == 'deepdive';
         case 'Board':
           return cat.contains('board') || g.id == 'quoridor' || g.id == 'pentago' || g.id == 'dots_and_boxes' || g.id == 'reversi';
         case 'Strategy':
-          return cat.contains('strat') || g.id == 'quoridor' || g.id == 'pentago' || g.id == 'cricket' || g.id == 'ultimate_tic_tac_toe';
+          return cat.contains('strat') || g.id == 'quoridor' || g.id == 'pentago' || g.id == 'cricket' || g.id == 'ultimate_tic_tac_toe' || g.id == 'deepdive';
         case 'Word & Puzzle':
           return cat.contains('word') || cat.contains('puzzle') || g.id == 'hangman';
         case 'Sports':

@@ -72,6 +72,8 @@ class GameCardVisual extends StatelessWidget {
       case 'higher_or_lower':
       case 'higher_lower':
         return _HigherOrLowerVisual(accentColor: accentColor, isHovered: isHovered);
+      case 'deepdive':
+        return _DeepDiveVisual(accentColor: accentColor, isHovered: isHovered);
       default:
         return Center(
           child: Icon(Icons.sports_esports, size: 36, color: accentColor.withOpacity(0.5)),
@@ -1484,6 +1486,80 @@ class _HigherOrLowerVisual extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// 15. DeepDive Card Visual: Layered Depth Meter & Rarity Score Bars
+class _DeepDiveVisual extends StatelessWidget {
+  final Color accentColor;
+  final bool isHovered;
+
+  const _DeepDiveVisual({required this.accentColor, required this.isHovered});
+
+  @override
+  Widget build(BuildContext context) {
+    final bars = [
+      ('50', 0.50, PlayNedTokens.brandGold),
+      ('83', 0.83, accentColor),
+      ('95', 0.95, const Color(0xFF2DD4BF)),
+    ];
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 22),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: accentColor.withOpacity(isHovered ? 0.24 : 0.14),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: accentColor.withOpacity(0.45)),
+              ),
+              child: Icon(Icons.waves, size: 22, color: accentColor),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: bars.map((b) {
+                  final (pts, fill, col) = b;
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 3),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(3),
+                            child: LinearProgressIndicator(
+                              value: isHovered ? fill : fill * 0.78,
+                              minHeight: 6,
+                              backgroundColor: PlayNedTokens.surfaceElevated,
+                              valueColor: AlwaysStoppedAnimation<Color>(col),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          pts,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w800,
+                            color: col,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

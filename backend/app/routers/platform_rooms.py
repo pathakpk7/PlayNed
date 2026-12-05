@@ -1,11 +1,30 @@
 from typing import Dict, Any, Optional
 from pydantic import BaseModel, Field
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.orm import Session
+from backend.app.database import get_db
 from backend.app.platform.room_manager import room_manager, RoomData
 from backend.app.platform.websocket_manager import ws_manager
 from backend.app.platform.registry import game_registry
 
 router = APIRouter(prefix="/rooms", tags=["Platform Rooms"])
+
+def _mask_room_for_player(room: RoomData, player_id: Optional[str]) -> RoomData:
+    if room.match_state and room.game_id:
+        engine = game_registry.get_game_engine(room.game_id)
+        if engine and hasattr(engine, "filter_state_for_player"):
+            masked_state = engine.filter_state_for_player(room.match_state, player_id)
+            return room.model_copy(update={"match_state": masked_state})
+    return room
+
+def _maybe_persist_finished_deepdive(room: RoomData, db: Session) -> None:
+    if room.game_id == "deepdive" and room.status == "finished" and room.match_state:
+        try:
+            from backend.app.games.deepdive.service import persist_multiplayer_match_results
+            persist_multiplayer_match_results(db, room.match_state)
+            db.commit()
+        except Exception:
+            pass
 
 class CreatePlatformRoomRequest(BaseModel):
     game_id: str
@@ -31,6 +50,10 @@ class SubmitMoveRequest(BaseModel):
     player_id: str
     move: Dict[str, Any]
 
+class UpdateSettingsRequest(BaseModel):
+    player_id: str
+    settings: Dict[str, Any]
+
 @router.post("", response_model=RoomData)
 def create_room(req: CreatePlatformRoomRequest):
     try:
@@ -52,14 +75,7 @@ def get_room(room_code: str, player_id: Optional[str] = None):
     if not room:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Room not found.")
 
-    if room.match_state and room.game_id:
-        engine = game_registry.get_game_engine(room.game_id)
-        if engine and hasattr(engine, "filter_state_for_player"):
-            masked_state = engine.filter_state_for_player(room.match_state, player_id)
-            masked_room = room.model_copy(update={"match_state": masked_state})
-            return masked_room
-
-    return room
+    return _mask_room_for_player(room, player_id)
 
 @router.post("/{room_code}/join", response_model=RoomData)
 async def join_room(room_code: str, req: JoinPlatformRoomRequest):
@@ -74,7 +90,7 @@ async def join_room(room_code: str, req: JoinPlatformRoomRequest):
             "type": "PLAYER_JOINED",
             "room": room.model_dump()
         })
-        return room
+        return _mask_room_for_player(room, req.player_id)
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
@@ -104,6 +120,22 @@ async def set_ready(room_code: str, req: PlayerReadyRequest):
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
+@router.patch("/{room_code}/settings", response_model=RoomData)
+async def update_room_settings(room_code: str, req: UpdateSettingsRequest):
+    room = room_manager.get_room(room_code)
+    if not room:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Room not found.")
+    if room.host_player_id != req.player_id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only the room host can update settings.")
+    if room.status != "waiting":
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Cannot update settings after game has started.")
+    room.settings = {**room.settings, **(req.settings or {})}
+    await ws_manager.broadcast(room_code, {
+        "type": "ROOM_UPDATED",
+        "room": room.model_dump()
+    })
+    return room
+
 @router.post("/{room_code}/start", response_model=RoomData)
 async def start_match(room_code: str, req: StartMatchRequest):
     try:
@@ -112,20 +144,21 @@ async def start_match(room_code: str, req: StartMatchRequest):
             "type": "GAME_STARTED",
             "room": room.model_dump()
         })
-        return room
+        return _mask_room_for_player(room, req.player_id)
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
 @router.post("/{room_code}/move", response_model=RoomData)
-async def submit_move(room_code: str, req: SubmitMoveRequest):
+async def submit_move(room_code: str, req: SubmitMoveRequest, db: Session = Depends(get_db)):
     try:
         room = room_manager.submit_move(room_code, req.player_id, req.move)
+        _maybe_persist_finished_deepdive(room, db)
         await ws_manager.broadcast(room_code, {
             "type": "STATE_UPDATED",
             "player_id": req.player_id,
             "move": req.move,
             "room": room.model_dump()
         })
-        return room
+        return _mask_room_for_player(room, req.player_id)
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
