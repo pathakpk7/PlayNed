@@ -1,11 +1,10 @@
-import 'dart:convert';
 import 'dart:js_interop';
 
 @JS('triggerPlayNedInstall')
 external JSPromise<JSBoolean>? _jsTriggerInstall();
 
-@JS('eval')
-external JSAny? _jsEval(JSString code);
+@JS('getPlayNedInstallStatus')
+external JSString? _jsGetInstallStatus();
 
 Future<bool> triggerWebPwaInstallImpl() async {
   try {
@@ -18,17 +17,12 @@ Future<bool> triggerWebPwaInstallImpl() async {
   }
 }
 
-void downloadTextAssetImpl(String filename, String contents) {
+String getWebInstallStatusImpl() {
   try {
-    final bytes = utf8.encode(contents);
-    final base64Data = base64Encode(bytes);
-    final safeName = jsonEncode(filename);
-    final dataUri = jsonEncode('data:application/json;charset=utf-8;base64,$base64Data');
-    _jsEval(
-      '(()=>{var a=document.createElement("a");a.href=$dataUri;a.download=$safeName;document.body.appendChild(a);a.click();a.remove();})()'
-          .toJS,
-    );
-  } catch (_) {}
+    return _jsGetInstallStatus()?.toDart ?? 'manual_browser';
+  } catch (_) {
+    return 'manual_browser';
+  }
 }
 
 bool get isWebPlatformImpl => true;

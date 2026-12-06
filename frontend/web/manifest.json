@@ -1,8 +1,11 @@
 {
+    "id": "/?mode=app",
     "name": "PlayNed — Tactile Multiplayer Game Arcade",
     "short_name": "PlayNed",
     "start_url": "/?mode=app",
+    "scope": "/",
     "display": "standalone",
+    "display_override": ["window-controls-overlay", "standalone"],
     "background_color": "#101630",
     "theme_color": "#FFB703",
     "description": "A tactile 2D multiplayer & local game arcade featuring 15+ board, party, word, strategy, and sports classics across web, Android, and desktop.",

@@ -214,18 +214,19 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Download PlayNed App'), findsOneWidget);
-      expect(find.text('Android App (APK / TWA)'), findsOneWidget);
+      expect(find.text('Android App (APK / Home Screen)'), findsOneWidget);
 
       await tester.tap(find.text('Desktop'));
       await tester.pumpAndSettle();
-      expect(find.text('Desktop Arcade App'), findsOneWidget);
+      expect(find.text('Desktop Standalone App'), findsOneWidget);
 
       await tester.tap(find.text('Install / Get App'));
       await tester.pumpAndSettle();
 
-      // Peak-end celebration card renders cleanly
+      // Peak-end celebration card renders cleanly without downloading dummy JSON files
       expect(find.byType(PeakEndCelebrationCard), findsOneWidget);
-      expect(find.text('PlayNed App Pack Ready!'), findsOneWidget);
+      expect(find.text('PlayNed App Ready to Launch!'), findsOneWidget);
+      expect(find.text('Open Game-Only App Launcher'), findsOneWidget);
     });
 
     test('PlayFrequencyNotifier tracks and surfaces most played games first', () async {

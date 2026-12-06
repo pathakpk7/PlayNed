@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'download_helper_stub.dart'
     if (dart.library.js_interop) 'download_helper_web.dart';
 
@@ -6,6 +5,12 @@ enum AppDownloadTarget {
   pwaInstall,
   androidPackage,
   desktopApp,
+}
+
+enum AppInstallOutcome {
+  installedNativePwa,
+  alreadyInstalled,
+  manualInstructions,
 }
 
 class AppDownloadPackageInfo {
@@ -32,61 +37,61 @@ class AppDownloadService {
   static const List<AppDownloadPackageInfo> targets = [
     AppDownloadPackageInfo(
       target: AppDownloadTarget.androidPackage,
-      title: 'Android App (APK / TWA)',
-      subtitle: 'Play offline & online on Android phones and tablets',
+      title: 'Android App (APK / Home Screen)',
+      subtitle: 'Install PlayNed onto Android phones & tablets',
       version: currentVersion,
-      packageSpec: 'Android 8.0+ • Play Store & Direct APK Bundle Ready',
+      packageSpec: 'Android Chrome WebAPK & Native APK Build Support',
       steps: [
-        'Tap Install / Download Package to fetch the PlayNed Android App Bundle manifest or trigger instant Android Home Screen app installation.',
-        'For local Play Store / APK packaging: run `flutter build apk --release` in `frontend/` to generate `app-release.apk`.',
-        'Opens straight into the game-only PlayNed Arcade Launcher—no marketing sections, just your games!',
+        'In Android Chrome, tap Install / Get App below (or open Chrome ⋮ Menu → "Add to Home screen" → "Install") to install PlayNed as a real Android app with its own launcher icon.',
+        'For a sideloadable `.apk` / Play Store `.aab` package: build from source with `flutter build apk --release` in `frontend/`.',
+        'Opens straight into the game-only PlayNed Arcade Launcher (`/?mode=app`)—never a copy of the marketing website.',
       ],
     ),
     AppDownloadPackageInfo(
       target: AppDownloadTarget.pwaInstall,
       title: 'Instant Device App (PWA)',
-      subtitle: 'Zero-Wait Install for Android Chrome, iOS Safari & Edge',
+      subtitle: 'Works on Android Chrome, iOS Safari & Edge',
       version: currentVersion,
-      packageSpec: 'Standalone Game-Only App Mode • < 5 MB Cache',
+      packageSpec: 'Offline-Ready Game-Only Standalone App',
       steps: [
-        'Click Install on Device now to trigger the browser standalone installer.',
-        'On iOS Safari: tap Share → "Add to Home Screen". On Chrome/Edge: click the Install icon in the address bar.',
-        'Launches directly into PlayNed Game Hub (`/?mode=app`), focused strictly on your games and matches.',
+        'Tap Install / Get App below to trigger your browser\'s built-in standalone app installer.',
+        'On iPhone/iPad Safari: tap Share → "Add to Home Screen". On Chrome/Edge: click the Install icon in the address bar.',
+        'Launches directly into PlayNed Game Hub (`/?mode=app`) focused strictly on playing games.',
       ],
     ),
     AppDownloadPackageInfo(
       target: AppDownloadTarget.desktopApp,
-      title: 'Desktop Arcade App',
-      subtitle: 'Windows 11 / macOS / Linux Standalone Window',
+      title: 'Desktop Standalone App',
+      subtitle: 'Windows / macOS / Linux Dedicated App Window',
       version: currentVersion,
-      packageSpec: 'Desktop Game-Only App • 60 FPS Hardware Canvas',
+      packageSpec: 'Standalone App Window • 60 FPS Hardware Canvas',
       steps: [
-        'Install directly into your OS app launcher via Chrome/Edge standalone desktop app mode, or build natively via `flutter build windows --release`.',
-        'Launch PlayNed from Start Menu / Dock as a dedicated game library with zero website clutter.',
-        'Host 1–6 player rooms smoothly on large displays.',
+        'In Chrome or Edge on desktop, tap Install / Get App (or click the Install icon in the address bar / ⋮ → "Cast, save, and share" → "Install PlayNed") to add PlayNed to your Start Menu / Dock.',
+        'You can also compile a native desktop binary locally via `flutter build windows --release` (or `macos`/`linux`).',
+        'Opens in its own standalone game launcher window (`/?mode=app`) with zero browser tabs.',
       ],
     ),
   ];
 
   static bool get isWebPlatform => isWebPlatformImpl;
 
-  static Future<bool> installOrDownloadBundle(AppDownloadPackageInfo info) async {
-    final triggeredNativePwa = await triggerWebPwaInstallImpl();
-    if (!triggeredNativePwa) {
-      final manifestPayload = const JsonEncoder.withIndent('  ').convert({
-        'app': 'PlayNed Arcade Platform',
-        'version': currentVersion,
-        'target': info.target.name,
-        'packageSpec': info.packageSpec,
-        'features': [
-          '15 Playable Strategy, Board, Party, Word & Sports Games',
-          'Offline Local Pass & Play + Adaptive AI + Live Online Rooms',
-          'Paper-and-Pencil 1-25 Bingo, Hand Cricket 0-6, Quoridor, Hangman & more',
-        ],
-        'installSteps': info.steps,
-      });
-      downloadTextAssetImpl('playned-${info.target.name}-$currentVersion.json', manifestPayload);
+  static String get installStatus => getWebInstallStatusImpl();
+
+  /// Triggers the real browser/OS app installation prompt when available.
+  /// Never writes or downloads dummy `.json` files.
+  static Future<AppInstallOutcome> installOrDownloadBundle(
+    AppDownloadPackageInfo info,
+  ) async {
+    final status = getWebInstallStatusImpl();
+    if (status == 'already_installed' || status == 'native') {
+      return AppInstallOutcome.alreadyInstalled;
     }
-    return triggeredNativePwa;
+
+    final accepted = await triggerWebPwaInstallImpl();
+    if (accepted) {
+      return AppInstallOutcome.installedNativePwa;
+    }
+
+    return AppInstallOutcome.manualInstructions;
   }
 }

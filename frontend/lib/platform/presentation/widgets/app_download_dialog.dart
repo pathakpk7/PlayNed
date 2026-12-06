@@ -33,8 +33,7 @@ class AppDownloadDialog extends StatefulWidget {
 class _AppDownloadDialogState extends State<AppDownloadDialog> {
   late AppDownloadTarget _selectedTarget;
   bool _isProcessing = false;
-  bool _installedOrDownloaded = false;
-  bool _usedNativePwa = false;
+  AppInstallOutcome? _outcome;
 
   @override
   void initState() {
@@ -49,13 +48,12 @@ class _AppDownloadDialogState extends State<AppDownloadDialog> {
 
   Future<void> _handleDownloadOrInstall() async {
     setState(() => _isProcessing = true);
-    final usedNative =
+    final outcome =
         await AppDownloadService.installOrDownloadBundle(_activePackage);
     if (!mounted) return;
     setState(() {
       _isProcessing = false;
-      _installedOrDownloaded = true;
-      _usedNativePwa = usedNative;
+      _outcome = outcome;
     });
   }
 
@@ -150,7 +148,7 @@ class _AppDownloadDialogState extends State<AppDownloadDialog> {
                             borderRadius: BorderRadius.circular(PlayNedTokens.radiusSm),
                             onTap: () => setState(() {
                               _selectedTarget = item.target;
-                              _installedOrDownloaded = false;
+                              _outcome = null;
                             }),
                             child: AnimatedContainer(
                               duration: PlayNedTokens.animDoherty,
@@ -308,15 +306,25 @@ class _AppDownloadDialogState extends State<AppDownloadDialog> {
 
                 const SizedBox(height: PlayNedTokens.space16),
 
-                // Peak-End Celebratory Feedback once triggered!
-                    if (_installedOrDownloaded) ...[
+                // Peak-End Feedback once triggered!
+                if (_outcome != null) ...[
                   PeakEndCelebrationCard(
-                    title: _usedNativePwa
-                        ? 'PlayNed Installed on Your Device!'
-                        : 'PlayNed App Pack Ready!',
-                    subtitle: _usedNativePwa
-                        ? 'Launch PlayNed from your Home Screen for the dedicated game-only arcade mode.'
-                        : 'Follow the 3 quick steps above, or preview the Game-Only App Launcher right now.',
+                    title: switch (_outcome!) {
+                      AppInstallOutcome.installedNativePwa =>
+                        'PlayNed Installed on Your Device!',
+                      AppInstallOutcome.alreadyInstalled =>
+                        'PlayNed App Ready to Launch!',
+                      AppInstallOutcome.manualInstructions =>
+                        'Install via Browser Menu or Home Screen',
+                    },
+                    subtitle: switch (_outcome!) {
+                      AppInstallOutcome.installedNativePwa =>
+                        'Launch PlayNed from your Home Screen or App Launcher for the dedicated game-only mode.',
+                      AppInstallOutcome.alreadyInstalled =>
+                        'Open the game-only PlayNed Arcade Launcher right below.',
+                      AppInstallOutcome.manualInstructions =>
+                        'Use Chrome/Edge "Install PlayNed" in the address bar (or Safari Share → Add to Home Screen), or open Game-Only App Mode now.',
+                    },
                     glyph: PlayNedIconType.celebrate,
                     accent: PlayNedTokens.sageGreen,
                   )
@@ -356,14 +364,21 @@ class _AppDownloadDialogState extends State<AppDownloadDialog> {
                     Expanded(
                       flex: 2,
                       child: PlayNedButton(
-                        label: _installedOrDownloaded
-                            ? 'Download Again'
+                        label: _outcome != null
+                            ? 'Open Game Launcher'
                             : 'Install / Get App',
-                        glyph: PlayNedIconType.downloadApp,
+                        glyph: _outcome != null
+                            ? PlayNedIconType.play
+                            : PlayNedIconType.downloadApp,
                         variant: PlayNedButtonVariant.primary,
                         customAccent: PlayNedTokens.brandGold,
                         isLoading: _isProcessing,
-                        onPressed: _handleDownloadOrInstall,
+                        onPressed: _outcome != null
+                            ? () {
+                                Navigator.of(context).pop();
+                                context.go('/app');
+                              }
+                            : _handleDownloadOrInstall,
                       ),
                     ),
                   ],

@@ -40,12 +40,38 @@
       e.preventDefault();
       _playNedDeferredPrompt = e;
     });
+    window.addEventListener('appinstalled', () => {
+      _playNedDeferredPrompt = null;
+    });
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('sw.js').catch(() => {});
+      });
+    }
+
+    window.getPlayNedInstallStatus = function () {
+      const standalone =
+        (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+        window.navigator.standalone === true;
+      if (standalone) return 'already_installed';
+      if (_playNedDeferredPrompt) return 'prompt_ready';
+      const ua = navigator.userAgent || '';
+      const isIos = /iPad|iPhone|iPod/.test(ua) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      if (isIos) return 'manual_ios';
+      return 'manual_browser';
+    };
+
     window.triggerPlayNedInstall = async function () {
       if (!_playNedDeferredPrompt) return false;
       _playNedDeferredPrompt.prompt();
       const choice = await _playNedDeferredPrompt.userChoice;
-      _playNedDeferredPrompt = null;
-      return choice && choice.outcome === 'accepted';
+      if (choice && choice.outcome === 'accepted') {
+        _playNedDeferredPrompt = null;
+        return true;
+      }
+      return false;
     };
   </script>
 </head>
