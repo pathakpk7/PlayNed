@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hangman_reimagined/platform/theme/playned_design_tokens.dart';
+import 'playned_glyph.dart';
 
 /// Flutter port of the React Bits <DepthCarousel /> component, adapted with
 /// PlayNed's Claymorphism + Neumorphism + Skeuomorphism controls.
@@ -387,7 +388,7 @@ class _DepthCarouselState<T> extends State<DepthCarousel<T>>
                         Positioned(
                           left: 12,
                           child: _DepthArrowButton(
-                            icon: Icons.chevron_left_rounded,
+                            glyph: PlayNedIconType.chevronLeft,
                             tooltip: 'Previous slide',
                             onTap: () => navigateBy(-1),
                           ),
@@ -395,7 +396,7 @@ class _DepthCarouselState<T> extends State<DepthCarousel<T>>
                         Positioned(
                           right: 12,
                           child: _DepthArrowButton(
-                            icon: Icons.chevron_right_rounded,
+                            glyph: PlayNedIconType.chevronRight,
                             tooltip: 'Next slide',
                             onTap: () => navigateBy(1),
                           ),
@@ -451,12 +452,12 @@ class _DepthCarouselState<T> extends State<DepthCarousel<T>>
 }
 
 class _DepthArrowButton extends StatefulWidget {
-  final IconData icon;
+  final PlayNedIconType glyph;
   final String tooltip;
   final VoidCallback onTap;
 
   const _DepthArrowButton({
-    required this.icon,
+    required this.glyph,
     required this.tooltip,
     required this.onTap,
   });
@@ -494,12 +495,14 @@ class _DepthArrowButtonState extends State<_DepthArrowButton> {
               depth: 4,
               isHovered: _hovered,
             ),
-            child: Icon(
-              widget.icon,
-              size: 26,
-              color: _hovered
-                  ? PlayNedTokens.textInverse
-                  : PlayNedTokens.textPrimary,
+            child: Center(
+              child: PlayNedGlyph(
+                widget.glyph,
+                size: 20,
+                color: _hovered
+                    ? PlayNedTokens.textInverse
+                    : PlayNedTokens.textPrimary,
+              ),
             ),
           ),
         ),

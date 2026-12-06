@@ -7,6 +7,7 @@ import 'package:hangman_reimagined/features/auth/presentation/providers/auth_pro
 import 'package:hangman_reimagined/platform/theme/playned_design_tokens.dart';
 import 'app_download_dialog.dart';
 import 'playned_components.dart';
+import 'playned_glyph.dart';
 import 'playned_logo.dart';
 import 'playned_motion_primitives.dart';
 
@@ -14,7 +15,6 @@ class PlatformAppBar extends ConsumerWidget implements PreferredSizeWidget {
   final String? title;
   final bool showHomeButton;
   final VoidCallback? onGamesClick;
-  final VoidCallback? onQuickPlayClick;
   final VoidCallback? onAboutClick;
   final VoidCallback? onDownloadClick;
   final List<Widget>? actions;
@@ -24,7 +24,6 @@ class PlatformAppBar extends ConsumerWidget implements PreferredSizeWidget {
     this.title,
     this.showHomeButton = true,
     this.onGamesClick,
-    this.onQuickPlayClick,
     this.onAboutClick,
     this.onDownloadClick,
     this.actions,
@@ -80,14 +79,15 @@ class PlatformAppBar extends ConsumerWidget implements PreferredSizeWidget {
                       style: PlayNedTokens.sectionHeading.copyWith(fontSize: 22),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.close, size: 18, color: PlayNedTokens.textSecondary),
+                      icon: const PlayNedGlyph(PlayNedIconType.close,
+                          size: 18, color: PlayNedTokens.textSecondary),
                       onPressed: () => Navigator.pop(ctx),
                     ),
                   ],
                 ),
                 const SizedBox(height: PlayNedTokens.space12),
                 _MobileMenuTile(
-                  icon: Icons.grid_view_rounded,
+                  glyph: PlayNedIconType.browseGrid,
                   title: "Explore games",
                   onTap: () {
                     Navigator.pop(ctx);
@@ -99,19 +99,7 @@ class PlatformAppBar extends ConsumerWidget implements PreferredSizeWidget {
                   },
                 ),
                 _MobileMenuTile(
-                  icon: Icons.bolt_rounded,
-                  title: "Quick play",
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    if (onQuickPlayClick != null) {
-                      onQuickPlayClick!();
-                    } else {
-                      context.go('/');
-                    }
-                  },
-                ),
-                _MobileMenuTile(
-                  icon: Icons.info_outline_rounded,
+                  glyph: PlayNedIconType.aboutSpark,
                   title: "About PlayNed",
                   onTap: () {
                     Navigator.pop(ctx);
@@ -123,7 +111,7 @@ class PlatformAppBar extends ConsumerWidget implements PreferredSizeWidget {
                   },
                 ),
                 _MobileMenuTile(
-                  icon: Icons.install_mobile_rounded,
+                  glyph: PlayNedIconType.downloadApp,
                   title: "Download App",
                   onTap: () {
                     Navigator.pop(ctx);
@@ -131,7 +119,7 @@ class PlatformAppBar extends ConsumerWidget implements PreferredSizeWidget {
                   },
                 ),
                 _MobileMenuTile(
-                  icon: Icons.meeting_room_outlined,
+                  glyph: PlayNedIconType.joinDoor,
                   title: "Join match",
                   onTap: () {
                     Navigator.pop(ctx);
@@ -140,7 +128,7 @@ class PlatformAppBar extends ConsumerWidget implements PreferredSizeWidget {
                 ),
                 const SizedBox(height: 8),
                 _MobileMenuTile(
-                  icon: isLoggedIn ? Icons.account_circle : Icons.login,
+                  glyph: isLoggedIn ? PlayNedIconType.profile : PlayNedIconType.signIn,
                   title: isLoggedIn ? (username ?? "Profile") : "Sign in",
                   onTap: () {
                     Navigator.pop(ctx);
@@ -152,7 +140,7 @@ class PlatformAppBar extends ConsumerWidget implements PreferredSizeWidget {
                   },
                 ),
                 _MobileMenuTile(
-                  icon: Icons.settings_outlined,
+                  glyph: PlayNedIconType.settings,
                   title: "Settings",
                   onTap: () {
                     Navigator.pop(ctx);
@@ -237,7 +225,7 @@ class PlatformAppBar extends ConsumerWidget implements PreferredSizeWidget {
                       ],
                       if (showNavDock) ...[
                         const SizedBox(width: 16),
-                        // Neumorphic recessed navigation dock (Hick's law: 4 clean actions)
+                        // Neumorphic recessed navigation dock (Hick's law: 3 clean actions, Quick Play removed)
                         Expanded(
                           child: Align(
                             alignment: Alignment.centerLeft,
@@ -254,22 +242,17 @@ class PlatformAppBar extends ConsumerWidget implements PreferredSizeWidget {
                                   children: [
                                     _NavTextButton(
                                       label: "Games",
-                                      icon: Icons.grid_view_rounded,
+                                      glyph: PlayNedIconType.browseGrid,
                                       onPressed: onGamesClick ?? () => context.go('/'),
                                     ),
                                     _NavTextButton(
-                                      label: "Quick play",
-                                      icon: Icons.bolt_rounded,
-                                      onPressed: onQuickPlayClick ?? () => context.go('/'),
-                                    ),
-                                    _NavTextButton(
                                       label: "About",
-                                      icon: Icons.auto_awesome_rounded,
+                                      glyph: PlayNedIconType.aboutSpark,
                                       onPressed: onAboutClick ?? () => context.go('/'),
                                     ),
                                     _NavTextButton(
                                       label: "Join match",
-                                      icon: Icons.meeting_room_outlined,
+                                      glyph: PlayNedIconType.joinDoor,
                                       onPressed: () => _showJoinRoomDialog(context),
                                     ),
                                   ],
@@ -302,12 +285,12 @@ class PlatformAppBar extends ConsumerWidget implements PreferredSizeWidget {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(
-                                  Icons.install_mobile_rounded,
+                                const PlayNedGlyph(
+                                  PlayNedIconType.downloadApp,
                                   size: 16,
                                   color: PlayNedTokens.textInverse,
                                 ),
-                                const SizedBox(width: 6),
+                                const SizedBox(width: 7),
                                 Text(
                                   "Get App",
                                   style: GoogleFonts.fredoka(
@@ -340,10 +323,13 @@ class PlatformAppBar extends ConsumerWidget implements PreferredSizeWidget {
                                   : PlayNedTokens.borderBright,
                             ),
                             child: Row(
+                              mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(
-                                  authState.isLoggedIn ? Icons.account_circle : Icons.login_rounded,
-                                  size: 17,
+                                PlayNedGlyph(
+                                  authState.isLoggedIn
+                                      ? PlayNedIconType.profile
+                                      : PlayNedIconType.signIn,
+                                  size: 16,
                                   color: authState.isLoggedIn
                                       ? PlayNedTokens.brandGold
                                       : PlayNedTokens.brandElectric,
@@ -365,23 +351,27 @@ class PlatformAppBar extends ConsumerWidget implements PreferredSizeWidget {
                         ),
                         const SizedBox(width: 6),
                         IconButton(
-                          icon: const Icon(Icons.settings_rounded, size: 20, color: PlayNedTokens.textSecondary),
+                          icon: const PlayNedGlyph(PlayNedIconType.settings,
+                              size: 20, color: PlayNedTokens.textSecondary),
                           tooltip: "Settings",
                           onPressed: () => context.push('/settings'),
                         ),
                       ] else ...[
                         IconButton(
-                          icon: const Icon(Icons.install_mobile_rounded, size: 20, color: PlayNedTokens.brandGold),
+                          icon: const PlayNedGlyph(PlayNedIconType.downloadApp,
+                              size: 20, color: PlayNedTokens.brandGold),
                           tooltip: "Download App",
                           onPressed: () => _openDownloadModal(context),
                         ),
                         IconButton(
-                          icon: const Icon(Icons.meeting_room_outlined, size: 20, color: PlayNedTokens.brandElectric),
+                          icon: const PlayNedGlyph(PlayNedIconType.joinDoor,
+                              size: 20, color: PlayNedTokens.brandElectric),
                           tooltip: "Join Match",
                           onPressed: () => _showJoinRoomDialog(context),
                         ),
                         IconButton(
-                          icon: const Icon(Icons.menu_rounded, size: 24, color: Colors.white),
+                          icon: const PlayNedGlyph(PlayNedIconType.menu,
+                              size: 22, color: Colors.white),
                           tooltip: "Menu",
                           onPressed: () => _showMobileMenu(
                             context,
@@ -405,12 +395,12 @@ class PlatformAppBar extends ConsumerWidget implements PreferredSizeWidget {
 
 class _NavTextButton extends StatefulWidget {
   final String label;
-  final IconData icon;
+  final PlayNedIconType glyph;
   final VoidCallback onPressed;
 
   const _NavTextButton({
     required this.label,
-    required this.icon,
+    required this.glyph,
     required this.onPressed,
   });
 
@@ -433,7 +423,7 @@ class _NavTextButtonState extends State<_NavTextButton> {
           duration: PlayNedTokens.animDoherty,
           curve: PlayNedTokens.animSlowInOut,
           transform: Matrix4.translationValues(0, _isHovered ? -1.5 : 0, 0),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
           decoration: BoxDecoration(
             color: _isHovered ? PlayNedTokens.surfaceElevated : Colors.transparent,
             borderRadius: BorderRadius.circular(PlayNedTokens.radiusPill),
@@ -445,12 +435,12 @@ class _NavTextButtonState extends State<_NavTextButton> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                widget.icon,
+              PlayNedGlyph(
+                widget.glyph,
                 size: 15,
                 color: _isHovered ? PlayNedTokens.brandGold : PlayNedTokens.textSecondary,
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 7),
               Text(
                 widget.label,
                 style: GoogleFonts.fredoka(
@@ -468,12 +458,12 @@ class _NavTextButtonState extends State<_NavTextButton> {
 }
 
 class _MobileMenuTile extends StatelessWidget {
-  final IconData icon;
+  final PlayNedIconType glyph;
   final String title;
   final VoidCallback onTap;
 
   const _MobileMenuTile({
-    required this.icon,
+    required this.glyph,
     required this.title,
     required this.onTap,
   });
@@ -482,7 +472,7 @@ class _MobileMenuTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      leading: Icon(icon, color: PlayNedTokens.brandGold, size: 22),
+      leading: PlayNedGlyph(glyph, color: PlayNedTokens.brandGold, size: 20),
       title: Text(
         title,
         style: GoogleFonts.fredoka(

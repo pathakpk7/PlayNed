@@ -7,6 +7,7 @@ import '../../services/play_frequency_service.dart';
 import 'package:hangman_reimagined/platform/theme/playned_design_tokens.dart';
 import 'game_card_visuals.dart';
 import 'playned_components.dart';
+import 'playned_glyph.dart';
 import 'playned_motion_primitives.dart';
 
 /// Tactile Claymorphic + Neumorphic + Skeuomorphic Game Tile Card.
@@ -155,9 +156,9 @@ class _PlayNedGameCardState extends ConsumerState<PlayNedGameCard> {
                       duration: PlayNedTokens.animFollowThrough,
                       curve: PlayNedTokens.animOvershoot,
                       scale: _isHovered ? 1.2 : 0.88,
-                      child: Icon(
-                        Icons.arrow_circle_right_rounded,
-                        size: 20,
+                      child: PlayNedGlyph(
+                        PlayNedIconType.arrowRight,
+                        size: 16,
                         color: _isHovered ? accent : PlayNedTokens.textMuted,
                       ),
                     ),
@@ -198,12 +199,12 @@ class _PlayNedGameCardState extends ConsumerState<PlayNedGameCard> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(
-                          Icons.play_arrow_rounded,
-                          size: 16,
+                        PlayNedGlyph(
+                          PlayNedIconType.play,
+                          size: 14,
                           color: _isHovered ? PlayNedTokens.textInverse : Colors.white,
                         ),
-                        const SizedBox(width: 4),
+                        const SizedBox(width: 5),
                         Text(
                           "Play",
                           style: GoogleFonts.fredoka(

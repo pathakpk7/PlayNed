@@ -11,9 +11,11 @@ import '../../services/platform_api_service.dart';
 import 'package:hangman_reimagined/platform/theme/playned_design_tokens.dart';
 import '../widgets/app_download_dialog.dart';
 import '../widgets/depth_carousel.dart';
+import '../widgets/flex_carousel.dart';
 import '../widgets/game_card.dart';
 import '../widgets/platform_app_bar.dart';
 import '../widgets/playned_components.dart';
+import '../widgets/playned_glyph.dart';
 import '../widgets/playned_logo.dart';
 import '../widgets/playned_motion_primitives.dart';
 
@@ -27,13 +29,12 @@ class PlatformHomePage extends ConsumerStatefulWidget {
 class _PlatformHomePageState extends ConsumerState<PlatformHomePage> {
   final ScrollController _scrollController = ScrollController();
   final GlobalKey _exploreKey = GlobalKey();
-  final GlobalKey _quickPlayKey = GlobalKey();
   final GlobalKey _aboutKey = GlobalKey();
   final GlobalKey _downloadKey = GlobalKey();
 
   String _selectedCategory = 'All';
-  bool _useDepthCarousel = true;
-  int _focusedDepthIndex = 0;
+  bool _useCarouselView = true;
+  int _focusedCarouselIndex = 0;
   List<GameMetadata> _games = PlayNedGameRegistry.allGames;
 
   final List<String> _categories = const [
@@ -153,7 +154,6 @@ class _PlatformHomePageState extends ConsumerState<PlatformHomePage> {
       backgroundColor: PlayNedTokens.background,
       appBar: PlatformAppBar(
         onGamesClick: () => _scrollToKey(_exploreKey),
-        onQuickPlayClick: () => _scrollToKey(_quickPlayKey),
         onAboutClick: () => _scrollToKey(_aboutKey),
         onDownloadClick: () => _scrollToKey(_downloadKey),
       ),
@@ -180,14 +180,9 @@ class _PlatformHomePageState extends ConsumerState<PlatformHomePage> {
                     // 2. FREQUENCY OF USE: MOST PLAYED & QUICK RESUME
                     _buildFrequentPicksSection(context, frequentGames, playCounts),
 
-                    const SizedBox(height: PlayNedTokens.space48),
-
-                    // 3. QUICK PLAY STRIP (Hick's Law curated shortcuts)
-                    _buildQuickPlaySection(context),
-
                     const SizedBox(height: PlayNedTokens.space64),
 
-                    // 4. EXPLORE COMPLETE ARCADE CATALOG
+                    // 3. EXPLORE COMPLETE ARCADE CATALOG
                     _buildExploreSection(context, filteredGames),
 
                     const SizedBox(height: PlayNedTokens.space64),
@@ -342,28 +337,28 @@ class _PlatformHomePageState extends ConsumerState<PlatformHomePage> {
                   children: [
                     PlayNedButton(
                       label: "Download App",
-                      icon: Icons.install_mobile_rounded,
+                      glyph: PlayNedIconType.downloadApp,
                       variant: PlayNedButtonVariant.primary,
                       customAccent: PlayNedTokens.brandGold,
                       onPressed: () => _showDownloadDialog(AppDownloadTarget.androidPackage),
                     ),
                     PlayNedButton(
                       label: "Browse games",
-                      icon: Icons.grid_view_rounded,
+                      glyph: PlayNedIconType.browseGrid,
                       variant: PlayNedButtonVariant.secondary,
                       customAccent: PlayNedTokens.brandElectric,
                       onPressed: () => _scrollToKey(_exploreKey),
                     ),
                     PlayNedButton(
                       label: "Join match",
-                      icon: Icons.meeting_room_outlined,
+                      glyph: PlayNedIconType.joinDoor,
                       variant: PlayNedButtonVariant.outlined,
                       customAccent: PlayNedTokens.brandElectric,
                       onPressed: _showJoinRoom,
                     ),
                     PlayNedButton(
                       label: "Host room",
-                      icon: Icons.add_circle_outline_rounded,
+                      glyph: PlayNedIconType.hostPlus,
                       variant: PlayNedButtonVariant.outlined,
                       customAccent: PlayNedTokens.sageGreen,
                       onPressed: _showCreateRoom,
@@ -382,17 +377,17 @@ class _PlatformHomePageState extends ConsumerState<PlatformHomePage> {
                   runSpacing: 8,
                   children: [
                     _PlatformMicroBadge(
-                      icon: Icons.android_rounded,
+                      glyph: PlayNedIconType.android,
                       label: "Android APK & Play Ready",
                       onTap: () => _showDownloadDialog(AppDownloadTarget.androidPackage),
                     ),
                     _PlatformMicroBadge(
-                      icon: Icons.language_rounded,
+                      glyph: PlayNedIconType.globe,
                       label: "Instant Browser PWA",
                       onTap: () => _showDownloadDialog(AppDownloadTarget.pwaInstall),
                     ),
                     _PlatformMicroBadge(
-                      icon: Icons.laptop_mac_rounded,
+                      glyph: PlayNedIconType.desktop,
                       label: "Desktop Standalone",
                       onTap: () => _showDownloadDialog(AppDownloadTarget.desktopApp),
                     ),
@@ -470,7 +465,13 @@ class _PlatformHomePageState extends ConsumerState<PlatformHomePage> {
                               radius: 12,
                               accentBorder: g.accentColor.withOpacity(0.5),
                             ),
-                            child: Icon(g.icon, color: g.accentColor, size: 20),
+                            child: Center(
+                              child: PlayNedGlyph.forGame(
+                                g.id,
+                                size: 20,
+                                color: g.accentColor,
+                              ),
+                            ),
                           ),
                           const SizedBox(width: 10),
                           Expanded(
@@ -524,54 +525,10 @@ class _PlatformHomePageState extends ConsumerState<PlatformHomePage> {
     );
   }
 
-  // --- 3. QUICK PLAY SECTION ---
-  Widget _buildQuickPlaySection(BuildContext context) {
-    return Column(
-      key: _quickPlayKey,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const SectionHeader(
-          title: "Quick play",
-          subtitle: "Jump straight into a match without room creation",
-        ),
-        const SizedBox(height: PlayNedTokens.space20),
-        RubberBandHorizontalStrip(
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            physics: const BouncingScrollPhysics(),
-            child: Row(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(right: PlayNedTokens.space14, bottom: 6),
-                  child: _FeaturedAuctionQuickCard(
-                    onTap: () {
-                      ref.read(playFrequencyProvider.notifier).recordPlay('cricket');
-                      context.push('/games/cricket/auction');
-                    },
-                  ),
-                ),
-                ..._games.asMap().entries.map((entry) {
-                  final game = entry.value;
-                  return Padding(
-                    padding: const EdgeInsets.only(right: PlayNedTokens.space14, bottom: 6),
-                    child: _QuickPlayCard(
-                      game: game,
-                      onTap: () => _openGame(game),
-                    ),
-                  );
-                }),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  // --- 4. EXPLORE GAMES & CATEGORIES (3D DepthCarousel + Grid Toggle) ---
+  // --- 3. EXPLORE GAMES & CATEGORIES (FlexCarousel on Tablet/Laptop + DepthCarousel on Mobile + Grid Toggle) ---
   Widget _buildExploreSection(BuildContext context, List<GameMetadata> filteredGames) {
     final safeFocusedIndex =
-        filteredGames.isEmpty ? 0 : _focusedDepthIndex.clamp(0, filteredGames.length - 1);
+        filteredGames.isEmpty ? 0 : _focusedCarouselIndex.clamp(0, filteredGames.length - 1);
     final focusedGame =
         filteredGames.isNotEmpty ? filteredGames[safeFocusedIndex] : null;
 
@@ -581,7 +538,7 @@ class _PlatformHomePageState extends ConsumerState<PlatformHomePage> {
       children: [
         SectionHeader(
           title: "Explore games",
-          subtitle: "Browse the 3D Depth Stack or switch to classic Grid view",
+          subtitle: "Browse the interactive Carousel or switch to classic Grid view",
           trailing: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: PlayNedTokens.neuDecoration(
@@ -627,7 +584,7 @@ class _PlatformHomePageState extends ConsumerState<PlatformHomePage> {
                         child: ClayTactileSurface(
                           onTap: () => setState(() {
                             _selectedCategory = cat;
-                            _focusedDepthIndex = 0;
+                            _focusedCarouselIndex = 0;
                           }),
                           hoverLift: 2,
                           hoverScale: 1.03,
@@ -667,7 +624,7 @@ class _PlatformHomePageState extends ConsumerState<PlatformHomePage> {
               ),
             ),
 
-            // View Mode Toggle: 3D Depth Stack vs Grid
+            // View Mode Toggle: Responsive Carousel (FlexCarousel on Laptop/Tablet, DepthCarousel on Mobile) vs Grid
             Container(
               padding: const EdgeInsets.all(5),
               decoration: PlayNedTokens.neuDecoration(
@@ -678,17 +635,17 @@ class _PlatformHomePageState extends ConsumerState<PlatformHomePage> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   _ViewModePill(
-                    label: '3D Stack',
-                    icon: Icons.layers_rounded,
-                    selected: _useDepthCarousel,
-                    onTap: () => setState(() => _useDepthCarousel = true),
+                    label: 'Carousel',
+                    glyph: PlayNedIconType.layersStack,
+                    selected: _useCarouselView,
+                    onTap: () => setState(() => _useCarouselView = true),
                   ),
                   const SizedBox(width: 4),
                   _ViewModePill(
                     label: 'Grid',
-                    icon: Icons.grid_view_rounded,
-                    selected: !_useDepthCarousel,
-                    onTap: () => setState(() => _useDepthCarousel = false),
+                    glyph: PlayNedIconType.browseGrid,
+                    selected: !_useCarouselView,
+                    onTap: () => setState(() => _useCarouselView = false),
                   ),
                 ],
               ),
@@ -698,44 +655,78 @@ class _PlatformHomePageState extends ConsumerState<PlatformHomePage> {
 
         const SizedBox(height: PlayNedTokens.space24),
 
-        if (_useDepthCarousel && filteredGames.isNotEmpty) ...[
-          // 3D DepthCarousel Games Stage
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: PlayNedTokens.space16),
-            decoration: PlayNedTokens.neuDecoration(
-              recessed: true,
-              color: PlayNedTokens.surfaceRecessed,
-              radius: PlayNedTokens.radiusXl,
-              accentBorder: focusedGame?.accentColor.withOpacity(0.45),
-            ),
-            child: DepthCarousel<GameMetadata>(
-              items: filteredGames,
-              cardWidth: 300,
-              cardHeight: 370,
-              radius: PlayNedTokens.radiusLg,
-              tint: const Color(0xFF05060A),
-              depth: 220,
-              spread: 90,
-              tilt: 22,
-              tiltDirection: AxisDirection.right,
-              perspective: 1400,
-              visibleCards: 4,
-              falloff: 0.2,
-              blur: 6,
-              duration: const Duration(milliseconds: 700),
-              loop: true,
-              showControls: true,
-              showIndicators: true,
-              onChange: (idx, _) => setState(() => _focusedDepthIndex = idx),
-              onFocusedCardTap: (_, game) => _openGame(game),
-              itemBuilder: (context, game, index, isFocused) {
-                return PlayNedGameCard(
-                  game: game,
-                  onPlayPressed: () => _openGame(game),
-                );
-              },
-            ),
+        if (_useCarouselView && filteredGames.isNotEmpty) ...[
+          LayoutBuilder(
+            builder: (context, carouselConstraints) {
+              final useFlexDesktop =
+                  carouselConstraints.maxWidth >= PlayNedTokens.breakpointMd;
+              return Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: PlayNedTokens.space16),
+                decoration: PlayNedTokens.neuDecoration(
+                  recessed: true,
+                  color: PlayNedTokens.surfaceRecessed,
+                  radius: PlayNedTokens.radiusXl,
+                  accentBorder: focusedGame?.accentColor.withOpacity(0.45),
+                ),
+                child: useFlexDesktop
+                    ? FlexCarousel<GameMetadata>(
+                        items: filteredGames,
+                        preset: FlexPreset.liquid,
+                        intro: FlexIntro.rise,
+                        fit: FlexCardFit.portrait,
+                        cardHeight: 0.68,
+                        gap: 14,
+                        radius: PlayNedTokens.radiusLg,
+                        squeeze: 0.2,
+                        focusOnClick: true,
+                        captions: true,
+                        stageHeight: 540,
+                        metadataBuilder: (game, _) => FlexCarouselItemData(
+                          title: game.name,
+                          subtitle: '${game.category}  •  ${game.minPlayers}–${game.maxPlayers} Players',
+                          alt: game.tagline,
+                        ),
+                        onChange: (idx, _) =>
+                            setState(() => _focusedCarouselIndex = idx),
+                        onSelect: (_, game) => _openGame(game),
+                        itemBuilder: (context, game, index, isCentered, isFocusOpen) {
+                          return PlayNedGameCard(
+                            game: game,
+                            onPlayPressed: () => _openGame(game),
+                          );
+                        },
+                      )
+                    : DepthCarousel<GameMetadata>(
+                        items: filteredGames,
+                        cardWidth: 300,
+                        cardHeight: 370,
+                        radius: PlayNedTokens.radiusLg,
+                        tint: const Color(0xFF05060A),
+                        depth: 220,
+                        spread: 90,
+                        tilt: 22,
+                        tiltDirection: AxisDirection.right,
+                        perspective: 1400,
+                        visibleCards: 4,
+                        falloff: 0.2,
+                        blur: 6,
+                        duration: const Duration(milliseconds: 700),
+                        loop: true,
+                        showControls: true,
+                        showIndicators: true,
+                        onChange: (idx, _) =>
+                            setState(() => _focusedCarouselIndex = idx),
+                        onFocusedCardTap: (_, game) => _openGame(game),
+                        itemBuilder: (context, game, index, isFocused) {
+                          return PlayNedGameCard(
+                            game: game,
+                            onPlayPressed: () => _openGame(game),
+                          );
+                        },
+                      ),
+              );
+            },
           ),
 
           if (focusedGame != null) ...[
@@ -767,8 +758,11 @@ class _PlatformHomePageState extends ConsumerState<PlatformHomePage> {
                             radius: 12,
                             accentBorder: focusedGame.accentColor.withOpacity(0.6),
                           ),
-                          child: Icon(focusedGame.icon,
-                              size: 20, color: focusedGame.accentColor),
+                          child: PlayNedGlyph.forGame(
+                            focusedGame.id,
+                            size: 20,
+                            color: focusedGame.accentColor,
+                          ),
                         ),
                         const SizedBox(width: 12),
                         Flexible(
@@ -798,7 +792,7 @@ class _PlatformHomePageState extends ConsumerState<PlatformHomePage> {
                     ),
                     PlayNedButton(
                       label: 'Open ${focusedGame.name}',
-                      icon: Icons.play_arrow_rounded,
+                      glyph: PlayNedIconType.play,
                       variant: PlayNedButtonVariant.primary,
                       customAccent: focusedGame.accentColor,
                       onPressed: () => _openGame(focusedGame),
@@ -854,25 +848,25 @@ class _PlatformHomePageState extends ConsumerState<PlatformHomePage> {
     );
   }
 
-  // --- 5. ABOUT THE PLAYNED PLATFORM ---
+  // --- 4. ABOUT THE PLAYNED PLATFORM ---
   Widget _buildAboutPlatformSection(BuildContext context) {
     const pillars = [
       (
-        icon: Icons.extension_rounded,
+        glyph: PlayNedIconType.puzzle,
         color: PlayNedTokens.brandGold,
         title: '15+ Handcrafted Classics',
         body:
             'From Classic 1–25 Bingo and 0–6 Hand Cricket to Quoridor, Pentago, Bluff, and DeepDive trivia—all inside one cohesive arcade.',
       ),
       (
-        icon: Icons.devices_rounded,
+        glyph: PlayNedIconType.devices,
         color: PlayNedTokens.brandElectric,
         title: 'Play Online, AI, or Pass & Play',
         body:
             'Every table supports instant WebSocket multiplayer rooms, smart adaptive AI bots, and zero-setup same-device Pass & Play.',
       ),
       (
-        icon: Icons.touch_app_rounded,
+        glyph: PlayNedIconType.touchHand,
         color: PlayNedTokens.terracotta,
         title: 'Tactile Arcade Craft',
         body:
@@ -914,7 +908,7 @@ class _PlatformHomePageState extends ConsumerState<PlatformHomePage> {
                           radius: 14,
                           accentBorder: p.color.withOpacity(0.55),
                         ),
-                        child: Icon(p.icon, color: p.color, size: 22),
+                        child: PlayNedGlyph(p.glyph, color: p.color, size: 22),
                       ),
                       const SizedBox(height: 14),
                       Text(
@@ -995,8 +989,11 @@ class _PlatformHomePageState extends ConsumerState<PlatformHomePage> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.download_for_offline_rounded,
-                        size: 15, color: PlayNedTokens.textInverse),
+                    const PlayNedGlyph(
+                      PlayNedIconType.downloadApp,
+                      size: 15,
+                      color: PlayNedTokens.textInverse,
+                    ),
                     const SizedBox(width: 6),
                     Flexible(
                       child: Text(
@@ -1026,11 +1023,11 @@ class _PlatformHomePageState extends ConsumerState<PlatformHomePage> {
 
               // 3 Focused Download Cards (Hick's Law)
               ...AppDownloadService.targets.map((target) {
-                final icon = target.target == AppDownloadTarget.androidPackage
-                    ? Icons.android_rounded
+                final glyph = target.target == AppDownloadTarget.androidPackage
+                    ? PlayNedIconType.android
                     : (target.target == AppDownloadTarget.pwaInstall
-                        ? Icons.phonelink_setup_rounded
-                        : Icons.laptop_windows_rounded);
+                        ? PlayNedIconType.mobileInstall
+                        : PlayNedIconType.desktop);
                 final accent = target.target == AppDownloadTarget.androidPackage
                     ? PlayNedTokens.sageGreen
                     : (target.target == AppDownloadTarget.pwaInstall
@@ -1059,7 +1056,9 @@ class _PlatformHomePageState extends ConsumerState<PlatformHomePage> {
                               radius: 12,
                               accentBorder: accent.withOpacity(0.6),
                             ),
-                            child: Icon(icon, color: accent, size: 22),
+                            child: Center(
+                              child: PlayNedGlyph(glyph, color: accent, size: 22),
+                            ),
                           ),
                           const SizedBox(width: 14),
                           Expanded(
@@ -1082,7 +1081,11 @@ class _PlatformHomePageState extends ConsumerState<PlatformHomePage> {
                             ),
                           ),
                           const SizedBox(width: 8),
-                          Icon(Icons.arrow_forward_rounded, color: accent, size: 20),
+                          PlayNedGlyph(
+                            PlayNedIconType.arrowRight,
+                            color: accent,
+                            size: 18,
+                          ),
                         ],
                       ),
                     ),
@@ -1158,7 +1161,7 @@ class _PlatformHomePageState extends ConsumerState<PlatformHomePage> {
                       PlayNedButton(
                         width: double.infinity,
                         label: "Install / Download Now",
-                        icon: Icons.download_rounded,
+                        glyph: PlayNedIconType.downloadApp,
                         variant: PlayNedButtonVariant.primary,
                         customAccent: PlayNedTokens.brandGold,
                         onPressed: () => _showDownloadDialog(AppDownloadTarget.pwaInstall),
@@ -1229,7 +1232,7 @@ class _PlatformHomePageState extends ConsumerState<PlatformHomePage> {
                 _buildFeatureItem(
                   stepNumber: "1",
                   accent: PlayNedTokens.brandGold,
-                  icon: Icons.add_circle_outline_rounded,
+                  glyph: PlayNedIconType.hostPlus,
                   title: "Host a table",
                   description:
                       "Select your game and generate a private 6-character room code instantly.",
@@ -1237,7 +1240,7 @@ class _PlatformHomePageState extends ConsumerState<PlatformHomePage> {
                 _buildFeatureItem(
                   stepNumber: "2",
                   accent: PlayNedTokens.brandElectric,
-                  icon: Icons.share_rounded,
+                  glyph: PlayNedIconType.share,
                   title: "Invite your circle",
                   description:
                       "Send the code or link to your friends on Android, laptop, or tablet.",
@@ -1245,7 +1248,7 @@ class _PlatformHomePageState extends ConsumerState<PlatformHomePage> {
                 _buildFeatureItem(
                   stepNumber: "3",
                   accent: PlayNedTokens.sageGreen,
-                  icon: Icons.bolt_rounded,
+                  glyph: PlayNedIconType.bolt,
                   title: "Play in real time",
                   description:
                       "Synchronized turns, live WebSocket state, and instant rematching.",
@@ -1301,7 +1304,7 @@ class _PlatformHomePageState extends ConsumerState<PlatformHomePage> {
   Widget _buildFeatureItem({
     required String stepNumber,
     required Color accent,
-    required IconData icon,
+    required PlayNedIconType glyph,
     required String title,
     required String description,
   }) {
@@ -1337,7 +1340,7 @@ class _PlatformHomePageState extends ConsumerState<PlatformHomePage> {
                 ),
               ),
               const SizedBox(width: 10),
-              Icon(icon, size: 22, color: accent),
+              PlayNedGlyph(glyph, size: 22, color: accent),
             ],
           ),
           const SizedBox(height: PlayNedTokens.space14),
@@ -1406,12 +1409,12 @@ class _PlatformHomePageState extends ConsumerState<PlatformHomePage> {
 }
 
 class _PlatformMicroBadge extends StatelessWidget {
-  final IconData icon;
+  final PlayNedIconType glyph;
   final String label;
   final VoidCallback onTap;
 
   const _PlatformMicroBadge({
-    required this.icon,
+    required this.glyph,
     required this.label,
     required this.onTap,
   });
@@ -1430,7 +1433,7 @@ class _PlatformMicroBadge extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 14, color: PlayNedTokens.brandGold),
+            PlayNedGlyph(glyph, size: 14, color: PlayNedTokens.brandGold),
             const SizedBox(width: 6),
             Flexible(
               child: Text(
@@ -1626,7 +1629,11 @@ class _HeroInteractiveShowcaseState extends State<_HeroInteractiveShowcase> {
                             radius: 14,
                             depth: 3,
                           ),
-                          child: Icon(activeGame.icon, size: 24, color: activeGame.accentColor),
+                          child: PlayNedGlyph.forGame(
+                            activeGame.id,
+                            size: 24,
+                            color: activeGame.accentColor,
+                          ),
                         ),
                         const SizedBox(width: 14),
                         Expanded(
@@ -1679,7 +1686,7 @@ class _HeroInteractiveShowcaseState extends State<_HeroInteractiveShowcase> {
                         const SizedBox(width: 8),
                         PlayNedButton(
                           label: "Play now",
-                          icon: Icons.play_arrow_rounded,
+                          glyph: PlayNedIconType.play,
                           variant: PlayNedButtonVariant.primary,
                           customAccent: activeGame.accentColor,
                           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
@@ -1698,148 +1705,15 @@ class _HeroInteractiveShowcaseState extends State<_HeroInteractiveShowcase> {
   }
 }
 
-/// Quick Play Claymorphic Card
-class _QuickPlayCard extends StatelessWidget {
-  final GameMetadata game;
-  final VoidCallback onTap;
-
-  const _QuickPlayCard({required this.game, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final g = game;
-    return ClayTactileSurface(
-      onTap: onTap,
-      child: Container(
-        width: 196,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-        decoration: PlayNedTokens.clayDecoration(
-          color: PlayNedTokens.surface,
-          accentRim: g.accentColor,
-          radius: PlayNedTokens.radiusMd,
-          depth: 4,
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: PlayNedTokens.neuDecoration(
-                recessed: true,
-                radius: 10,
-                accentBorder: g.accentColor.withOpacity(0.55),
-              ),
-              child: Icon(g.icon, size: 18, color: g.accentColor),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    g.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.fredoka(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w600,
-                      color: PlayNedTokens.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    "~${g.estimatedDurationMinutes} min",
-                    style: GoogleFonts.nunito(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: PlayNedTokens.textMuted,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Featured IPL Mini Auction Quick Play Card (Von Restorff gold glow)
-class _FeaturedAuctionQuickCard extends StatelessWidget {
-  final VoidCallback onTap;
-
-  const _FeaturedAuctionQuickCard({required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return ClayTactileSurface(
-      onTap: onTap,
-      child: Container(
-        width: 214,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-        decoration: PlayNedTokens.clayDecoration(
-          color: const Color(0xFF282012),
-          accentRim: PlayNedTokens.brandGold,
-          radius: PlayNedTokens.radiusMd,
-          depth: 4,
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: PlayNedTokens.clayDecoration(
-                color: PlayNedTokens.brandGold,
-                accentRim: Colors.white,
-                radius: 10,
-                depth: 2,
-              ),
-              child: const Icon(Icons.gavel_rounded, size: 18, color: PlayNedTokens.textInverse),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    "IPL Auction",
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.fredoka(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: PlayNedTokens.brandGoldBright,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    "War Room • ₹120 Cr",
-                    style: GoogleFonts.nunito(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      color: PlayNedTokens.textSecondary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _ViewModePill extends StatelessWidget {
   final String label;
-  final IconData icon;
+  final PlayNedIconType glyph;
   final bool selected;
   final VoidCallback onTap;
 
   const _ViewModePill({
     required this.label,
-    required this.icon,
+    required this.glyph,
     required this.selected,
     required this.onTap,
   });
@@ -1867,8 +1741,8 @@ class _ViewModePill extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              icon,
+            PlayNedGlyph(
+              glyph,
               size: 15,
               color: selected ? PlayNedTokens.textInverse : PlayNedTokens.textSecondary,
             ),

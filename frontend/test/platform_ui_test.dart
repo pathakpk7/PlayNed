@@ -9,8 +9,10 @@ import 'package:hangman_reimagined/platform/presentation/pages/game_detail_page.
 import 'package:hangman_reimagined/platform/presentation/pages/platform_home_page.dart';
 import 'package:hangman_reimagined/platform/presentation/widgets/app_download_dialog.dart';
 import 'package:hangman_reimagined/platform/presentation/widgets/depth_carousel.dart';
+import 'package:hangman_reimagined/platform/presentation/widgets/flex_carousel.dart';
 import 'package:hangman_reimagined/platform/presentation/widgets/game_card.dart';
 import 'package:hangman_reimagined/platform/presentation/widgets/playned_components.dart';
+import 'package:hangman_reimagined/platform/presentation/widgets/playned_glyph.dart';
 import 'package:hangman_reimagined/platform/presentation/widgets/playned_motion_primitives.dart';
 import 'package:hangman_reimagined/platform/registry/game_registry.dart';
 import 'package:hangman_reimagined/platform/services/play_frequency_service.dart';
@@ -38,28 +40,32 @@ void main() {
       expect(find.text('PLAYFUL 2D ARCADE'), findsOneWidget);
       expect(find.text('⚡ ${PlayNedGameRegistry.allGames.length} GAMES READY'), findsOneWidget);
       expect(find.text('Your frequent picks'), findsOneWidget);
+      expect(find.text('Quick play'), findsNothing);
       expect(find.text('About the PlayNed platform'), findsOneWidget);
       expect(find.text('Download the PlayNed App'), findsOneWidget);
       expect(find.text('Download App'), findsWidgets);
-      expect(find.byType(DepthCarousel<GameMetadata>), findsOneWidget);
+      expect(find.byType(PlayNedGlyph), findsWidgets);
+      expect(find.byType(FlexCarousel<GameMetadata>), findsOneWidget);
+      expect(find.byType(DepthCarousel<GameMetadata>), findsNothing);
       expect(find.byType(PlayNedGameCard), findsWidgets);
       expect(find.byType(ClayTactileSurface), findsWidgets);
-      expect(find.byTooltip('Next slide'), findsOneWidget);
+      expect(find.byTooltip('Next game'), findsOneWidget);
 
-      // Test navigating the 3D DepthCarousel next arrow & switching to Grid view
-      await tester.ensureVisible(find.byTooltip('Next slide'));
-      await tester.tap(find.byTooltip('Next slide'));
+      // Test navigating the FlexCarousel next arrow & switching to Grid view
+      await tester.ensureVisible(find.byTooltip('Next game'));
+      await tester.tap(find.byTooltip('Next game'));
       await tester.pumpAndSettle();
 
       await tester.ensureVisible(find.text('Grid'));
       await tester.tap(find.text('Grid'));
       await tester.pumpAndSettle();
-      expect(find.byTooltip('Next slide'), findsNothing);
+      expect(find.byTooltip('Next game'), findsNothing);
     });
 
-    testWidgets('PlatformHomePage renders cleanly without overflow on mobile viewport',
+    testWidgets('PlatformHomePage uses FlexCarousel on tablet and DepthCarousel on mobile only',
         (tester) async {
-      tester.view.physicalSize = const Size(400, 850);
+      // Tablet viewport (>= 768px) -> FlexCarousel
+      tester.view.physicalSize = const Size(820, 900);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
 
@@ -74,9 +80,21 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      expect(find.byType(FlexCarousel<GameMetadata>), findsOneWidget);
+      expect(find.byType(DepthCarousel<GameMetadata>), findsNothing);
+      expect(find.text('Quick play'), findsNothing);
+
+      // Mobile viewport (< 768px) -> DepthCarousel only
+      tester.view.physicalSize = const Size(400, 850);
+      await tester.pumpAndSettle();
+
       expect(find.byType(PlatformHomePage), findsOneWidget);
       expect(find.text('PLAYFUL 2D ARCADE'), findsOneWidget);
       expect(find.text('Download the PlayNed App'), findsOneWidget);
+      expect(find.byType(DepthCarousel<GameMetadata>), findsOneWidget);
+      expect(find.byType(FlexCarousel<GameMetadata>), findsNothing);
+      expect(find.byTooltip('Next slide'), findsOneWidget);
+      expect(find.text('Quick play'), findsNothing);
     });
 
     testWidgets('Category chip filters PlatformHomePage game cards', (tester) async {

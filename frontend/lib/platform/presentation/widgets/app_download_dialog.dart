@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:hangman_reimagined/platform/theme/playned_design_tokens.dart';
 import '../../services/app_download_service.dart';
 import 'playned_components.dart';
+import 'playned_glyph.dart';
 import 'playned_motion_primitives.dart';
 
 /// Claymorphic + Skeuomorphic Device Installer & App Download Modal.
@@ -81,15 +82,15 @@ class _AppDownloadDialogState extends State<AppDownloadDialog> {
                 Row(
                   children: [
                     Container(
-                      padding: const EdgeInsets.all(10),
+                      padding: const EdgeInsets.all(11),
                       decoration: PlayNedTokens.clayDecoration(
                         color: PlayNedTokens.brandGold,
                         accentRim: Colors.white,
                         radius: PlayNedTokens.radiusSm,
                         depth: 4,
                       ),
-                      child: const Icon(
-                        Icons.install_mobile_rounded,
+                      child: const PlayNedGlyph(
+                        PlayNedIconType.downloadApp,
                         color: PlayNedTokens.textInverse,
                         size: 22,
                       ),
@@ -130,11 +131,11 @@ class _AppDownloadDialogState extends State<AppDownloadDialog> {
                   child: Row(
                     children: AppDownloadService.targets.map((item) {
                       final selected = item.target == _selectedTarget;
-                      final icon = item.target == AppDownloadTarget.androidPackage
-                          ? Icons.android_rounded
+                      final glyph = item.target == AppDownloadTarget.androidPackage
+                          ? PlayNedIconType.android
                           : (item.target == AppDownloadTarget.pwaInstall
-                              ? Icons.phonelink_setup_rounded
-                              : Icons.laptop_windows_rounded);
+                              ? PlayNedIconType.mobileInstall
+                              : PlayNedIconType.desktop);
                       final shortLabel = item.target == AppDownloadTarget.androidPackage
                           ? 'Android'
                           : (item.target == AppDownloadTarget.pwaInstall
@@ -166,8 +167,8 @@ class _AppDownloadDialogState extends State<AppDownloadDialog> {
                               child: Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  Icon(
-                                    icon,
+                                  PlayNedGlyph(
+                                    glyph,
                                     size: 16,
                                     color: selected
                                         ? PlayNedTokens.textInverse
@@ -315,7 +316,7 @@ class _AppDownloadDialogState extends State<AppDownloadDialog> {
                     subtitle: _usedNativePwa
                         ? 'Look for the PlayNed icon on your Home Screen or App Launcher.'
                         : 'Follow the 3 quick steps above to add PlayNed directly onto your device.',
-                    icon: Icons.celebration_rounded,
+                    glyph: PlayNedIconType.celebrate,
                     accent: PlayNedTokens.sageGreen,
                   )
                       .animate()

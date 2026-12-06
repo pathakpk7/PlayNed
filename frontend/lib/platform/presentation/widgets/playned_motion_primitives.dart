@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:hangman_reimagined/platform/theme/playned_design_tokens.dart';
+import 'playned_glyph.dart';
 
 /// Tactile interactive wrapper implementing:
 /// - Exaggeration (Principle 1)
@@ -279,7 +280,7 @@ class SkeuoLedIndicator extends StatelessWidget {
 class PeakEndCelebrationCard extends StatelessWidget {
   final String title;
   final String subtitle;
-  final IconData icon;
+  final PlayNedIconType glyph;
   final Color accent;
   final VoidCallback? onDismiss;
 
@@ -287,7 +288,7 @@ class PeakEndCelebrationCard extends StatelessWidget {
     super.key,
     required this.title,
     required this.subtitle,
-    this.icon = Icons.verified_rounded,
+    this.glyph = PlayNedIconType.celebrate,
     this.accent = PlayNedTokens.sageGreen,
     this.onDismiss,
   });
@@ -325,7 +326,9 @@ class PeakEndCelebrationCard extends StatelessWidget {
                 ),
               ],
             ),
-            child: Icon(icon, color: PlayNedTokens.textInverse, size: 22),
+            child: Center(
+              child: PlayNedGlyph(glyph, color: PlayNedTokens.textInverse, size: 22),
+            ),
           ),
           const SizedBox(width: 14),
           Expanded(

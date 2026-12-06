@@ -8,6 +8,7 @@ import '../../models/game_model.dart';
 import '../../registry/game_registry.dart';
 import '../../services/platform_api_service.dart';
 import 'package:hangman_reimagined/platform/theme/playned_design_tokens.dart';
+import 'playned_glyph.dart';
 import 'playned_motion_primitives.dart';
 
 enum PlayNedButtonVariant { primary, secondary, outlined, ghost }
@@ -21,6 +22,7 @@ class PlayNedButton extends StatefulWidget {
   final String label;
   final VoidCallback? onPressed;
   final IconData? icon;
+  final PlayNedIconType? glyph;
   final PlayNedButtonVariant variant;
   final Color? customAccent;
   final Color? accentColor;
@@ -33,6 +35,7 @@ class PlayNedButton extends StatefulWidget {
     required this.label,
     this.onPressed,
     this.icon,
+    this.glyph,
     this.variant = PlayNedButtonVariant.primary,
     this.customAccent,
     this.accentColor,
@@ -166,13 +169,13 @@ class _PlayNedButtonState extends State<PlayNedButton> {
                   height: 16,
                   child: CircularProgressIndicator(strokeWidth: 2.2, color: fg),
                 )
-              else if (widget.icon != null) ...[
-                // Principle 16 (Secondary action): icon playfully tilts on hover
+              else if (widget.glyph != null || widget.icon != null) ...[
+                // Principle 16 (Secondary action): crisp zero-font icon playfully tilts on hover
                 AnimatedRotation(
                   turns: _isHovered && isEnabled ? -0.04 : 0.0,
                   duration: PlayNedTokens.animFollowThrough,
                   curve: PlayNedTokens.animOvershoot,
-                  child: Icon(widget.icon, size: 18, color: fg),
+                  child: _buildIcon(fg),
                 ),
                 const SizedBox(width: 8),
               ],
@@ -189,6 +192,41 @@ class _PlayNedButtonState extends State<PlayNedButton> {
         ),
       ),
     );
+  }
+
+  Widget _buildIcon(Color fg) {
+    if (widget.glyph != null) {
+      return PlayNedGlyph(widget.glyph!, size: 18, color: fg);
+    }
+    final resolved = _mapMaterialToGlyph(widget.icon!);
+    if (resolved != null) {
+      return PlayNedGlyph(resolved, size: 18, color: fg);
+    }
+    return Icon(widget.icon, size: 18, color: fg);
+  }
+
+  static PlayNedIconType? _mapMaterialToGlyph(IconData icon) {
+    if (icon == Icons.install_mobile_rounded ||
+        icon == Icons.download_rounded ||
+        icon == Icons.download_for_offline_rounded) {
+      return PlayNedIconType.downloadApp;
+    }
+    if (icon == Icons.grid_view_rounded) return PlayNedIconType.browseGrid;
+    if (icon == Icons.meeting_room_outlined) return PlayNedIconType.joinDoor;
+    if (icon == Icons.add_circle_outline_rounded ||
+        icon == Icons.add_circle_outline) {
+      return PlayNedIconType.hostPlus;
+    }
+    if (icon == Icons.play_arrow_rounded || icon == Icons.play_circle_fill) {
+      return PlayNedIconType.play;
+    }
+    if (icon == Icons.wifi_rounded || icon == Icons.wifi) return PlayNedIconType.globe;
+    if (icon == Icons.bolt_rounded || icon == Icons.bolt) return PlayNedIconType.bolt;
+    if (icon == Icons.android_rounded) return PlayNedIconType.android;
+    if (icon == Icons.laptop_windows_rounded || icon == Icons.laptop_mac_rounded) {
+      return PlayNedIconType.desktop;
+    }
+    return null;
   }
 }
 
