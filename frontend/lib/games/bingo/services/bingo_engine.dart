@@ -1,56 +1,47 @@
 import 'dart:math';
 import '../models/bingo_models.dart';
 
+/// Pure deterministic engine for Classic 1–25 Paper-and-Pencil Bingo.
 class BingoEngine {
-  static const Map<int, List<int>> columnRanges = {
-    0: [1, 15],   // B
-    1: [16, 30],  // I
-    2: [31, 45],  // N
-    3: [46, 60],  // G
-    4: [61, 75],  // O
-  };
-
+  static const int gridDimension = 5;
+  static const int totalNumbers = 25;
   static const List<String> columnLetters = ['B', 'I', 'N', 'G', 'O'];
 
-  static String getColumnLetter(int number) {
-    if (number >= 1 && number <= 15) return 'B';
-    if (number >= 16 && number <= 30) return 'I';
-    if (number >= 31 && number <= 45) return 'N';
-    if (number >= 46 && number <= 60) return 'G';
-    if (number >= 61 && number <= 75) return 'O';
-    return '';
+  /// Validates that [cells] contains every number 1..25 exactly once.
+  static bool isValid1To25Card(List<int> cells) {
+    if (cells.length != totalNumbers) return false;
+    final seen = <int>{};
+    for (final n in cells) {
+      if (n < 1 || n > totalNumbers) return false;
+      if (!seen.add(n)) return false;
+    }
+    return seen.length == totalNumbers;
   }
 
-  static BingoCard generateCard({Random? rng}) {
-    final random = rng ?? Random();
-    final cells = List<int>.filled(25, 0);
-    final marked = List<bool>.filled(25, false);
-
-    for (int c = 0; c < 5; c++) {
-      final range = columnRanges[c]!;
-      final minVal = range[0];
-      final maxVal = range[1];
-      final pool = List<int>.generate(maxVal - minVal + 1, (i) => minVal + i);
-      pool.shuffle(random);
-
-      for (int r = 0; r < 5; r++) {
-        final idx = r * 5 + c;
-        if (idx == 12) {
-          cells[idx] = 0; // FREE space
-          marked[idx] = true;
-        } else {
-          cells[idx] = pool[r];
-        }
-      }
+  /// Generates a shuffled 5x5 grid with every number 1..25 appearing once (no FREE square).
+  static BingoCard generateCard({Random? rng, List<int>? customCells}) {
+    if (customCells != null && isValid1To25Card(customCells)) {
+      return BingoCard(
+        cells: List<int>.from(customCells),
+        marked: List<bool>.filled(totalNumbers, false),
+      );
     }
 
-    return BingoCard(cells: cells, marked: marked);
+    final random = rng ?? Random();
+    final cells = List<int>.generate(totalNumbers, (i) => i + 1);
+    cells.shuffle(random);
+    return BingoCard(
+      cells: cells,
+      marked: List<bool>.filled(totalNumbers, false),
+    );
   }
 
+  /// Returns the uncalled 1..25 number pool in sequential order (or shuffled if seeded).
   static List<int> generateDrawPool({Random? rng}) {
-    final random = rng ?? Random();
-    final pool = List<int>.generate(75, (i) => i + 1);
-    pool.shuffle(random);
+    final pool = List<int>.generate(totalNumbers, (i) => i + 1);
+    if (rng != null) {
+      pool.shuffle(rng);
+    }
     return pool;
   }
 
@@ -85,13 +76,13 @@ class BingoEngine {
           return BingoWinResult(
             isWinner: true,
             patternName: 'Blackout',
-            winningCells: List<int>.generate(25, (i) => i),
+            winningCells: List<int>.generate(totalNumbers, (i) => i),
           );
         }
         break;
 
       case BingoPattern.classic:
-        // 1. Check rows
+        // 1. Check horizontal rows
         for (int r = 0; r < 5; r++) {
           final rowCells = [r * 5, r * 5 + 1, r * 5 + 2, r * 5 + 3, r * 5 + 4];
           if (rowCells.every((c) => marked[c])) {
@@ -103,13 +94,13 @@ class BingoEngine {
           }
         }
 
-        // 2. Check columns
+        // 2. Check vertical columns
         for (int c = 0; c < 5; c++) {
           final colCells = [c, c + 5, c + 10, c + 15, c + 20];
           if (colCells.every((idx) => marked[idx])) {
             return BingoWinResult(
               isWinner: true,
-              patternName: 'Column ${columnLetters[c]}',
+              patternName: 'Column ${c + 1}',
               winningCells: colCells,
             );
           }
@@ -148,81 +139,81 @@ class BingoEngine {
     required List<String> playerIds,
     required Map<String, String> playerNames,
     BingoPattern pattern = BingoPattern.classic,
+    Map<String, List<int>>? customCards,
     Random? rng,
   }) {
     final cards = <String, BingoCard>{};
     for (final pid in playerIds) {
-      cards[pid] = generateCard(rng: rng);
+      cards[pid] = generateCard(
+        rng: rng,
+        customCells: customCards?[pid],
+      );
     }
+
+    final firstPid = playerIds.isNotEmpty ? playerIds.first : 'p1';
+    final firstName = playerNames[firstPid] ?? firstPid;
 
     return BingoGameState(
       pattern: pattern,
       playerIds: playerIds,
       playerNames: playerNames,
       cards: cards,
-      drawPool: generateDrawPool(rng: rng),
-      drawnNumbers: [],
+      drawPool: generateDrawPool(),
+      drawnNumbers: const [],
       drawIndex: 0,
+      turnIndex: 0,
+      currentTurnPlayerId: firstPid,
+      eligibleBingoPlayers: const [],
       isGameOver: false,
-      lastAction: 'Match started with ${pattern.displayName}. Ready for first draw.',
+      lastAction: '$firstName goes first! Tap a number (1–25) on your grid.',
       startedAt: DateTime.now(),
     );
   }
 
-  static BingoGameState drawNextNumber(BingoGameState state) {
-    if (state.isGameOver || state.drawPool.isEmpty) {
-      return state;
-    }
+  /// Turn-based calling: [playerId] calls [number] (1..25) and EVERYONE crosses it off.
+  static BingoGameState callNumber(
+    BingoGameState state,
+    String playerId,
+    int number,
+  ) {
+    if (state.isGameOver) return state;
+    if (playerId != state.currentTurnPlayerId) return state;
+    if (number < 1 || number > totalNumbers) return state;
+    if (state.drawnNumbers.contains(number)) return state;
 
-    final newPool = List<int>.from(state.drawPool);
-    final drawn = newPool.removeAt(0);
-    final newDrawn = List<int>.from(state.drawnNumbers)..add(drawn);
-    final letter = getColumnLetter(drawn);
+    final newPool = List<int>.from(state.drawPool)..remove(number);
+    final newDrawn = List<int>.from(state.drawnNumbers)..add(number);
 
-    // Auto-mark cards
+    // Cross out the called number on ALL players' 5x5 grids
     final updatedCards = <String, BingoCard>{};
     state.cards.forEach((pid, card) {
       final copy = card.copyWith();
-      copy.markNumber(drawn);
+      copy.markNumber(number);
       updatedCards[pid] = copy;
     });
 
-    // Check winners
-    final winners = <String, BingoWinResult>{};
-    for (final entry in updatedCards.entries) {
-      final res = checkWinner(entry.value, state.pattern);
-      if (res.isWinner) {
-        winners[entry.key] = res;
+    // Check which players now have a complete winning pattern ready to shout Bingo!
+    final eligible = <String>[];
+    for (final pid in state.playerIds) {
+      final card = updatedCards[pid];
+      if (card != null && checkWinner(card, state.pattern).isWinner) {
+        eligible.add(pid);
       }
     }
 
-    bool isGameOver = false;
-    String? winnerId;
-    String? winnerName;
-    String? winPattern;
-    List<int> winCells = [];
-    String lastAction = '$letter-$drawn called.';
+    final nextTurnIdx = state.playerIds.isNotEmpty
+        ? (state.turnIndex + 1) % state.playerIds.length
+        : 0;
+    final nextPid = state.playerIds.isNotEmpty
+        ? state.playerIds[nextTurnIdx]
+        : state.currentTurnPlayerId;
+    final callerName = state.playerNames[playerId] ?? playerId;
 
-    if (winners.isNotEmpty) {
+    bool isGameOver = false;
+    String lastAction = '$callerName called $number! Crossed off on all grids.';
+    if (newPool.isEmpty && eligible.isEmpty) {
       isGameOver = true;
-      if (winners.length > 1) {
-        final names = winners.keys.map((k) => state.playerNames[k] ?? k).join(' & ');
-        winnerId = 'tie';
-        winnerName = names;
-        winPattern = winners.values.first.patternName;
-        winCells = winners.values.first.winningCells;
-        lastAction = 'Simultaneous BINGO! $winnerName win!';
-      } else {
-        final entry = winners.entries.first;
-        winnerId = entry.key;
-        winnerName = state.playerNames[winnerId] ?? winnerId;
-        winPattern = entry.value.patternName;
-        winCells = entry.value.winningCells;
-        lastAction = 'BINGO! $winnerName completes $winPattern!';
-      }
-    } else if (newPool.isEmpty) {
-      isGameOver = true;
-      lastAction = 'All 75 numbers drawn without a pattern completed.';
+      lastAction = 'All 25 numbers called without a Bingo!';
     }
 
     return BingoGameState(
@@ -233,17 +224,119 @@ class BingoEngine {
       cards: updatedCards,
       drawPool: newPool,
       drawnNumbers: newDrawn,
-      currentNumber: drawn,
-      currentLetter: letter,
+      currentNumber: number,
+      currentLetter: null,
       drawIndex: newDrawn.length,
+      turnIndex: nextTurnIdx,
+      currentTurnPlayerId: nextPid,
+      eligibleBingoPlayers: eligible,
       isGameOver: isGameOver,
-      winnerId: winnerId,
-      winnerName: winnerName,
-      winningPattern: winPattern,
-      winningCells: winCells,
       lastAction: lastAction,
       startedAt: state.startedAt,
       endedAt: isGameOver ? DateTime.now() : null,
     );
+  }
+
+  /// Validates and completes a player's "Bingo!" shout when they have 5 in a row (or active pattern).
+  static BingoGameState shoutBingo(BingoGameState state, String playerId) {
+    if (state.isGameOver) return state;
+    final card = state.cards[playerId];
+    if (card == null) return state;
+
+    final win = checkWinner(card, state.pattern);
+    if (!win.isWinner) return state;
+
+    final wname = state.playerNames[playerId] ?? playerId;
+    return BingoGameState(
+      gameId: state.gameId,
+      pattern: state.pattern,
+      playerIds: state.playerIds,
+      playerNames: state.playerNames,
+      cards: state.cards,
+      drawPool: state.drawPool,
+      drawnNumbers: state.drawnNumbers,
+      currentNumber: state.currentNumber,
+      currentLetter: state.currentLetter,
+      drawIndex: state.drawIndex,
+      turnIndex: state.turnIndex,
+      currentTurnPlayerId: state.currentTurnPlayerId,
+      eligibleBingoPlayers: state.eligibleBingoPlayers,
+      isGameOver: true,
+      winnerId: playerId,
+      winnerName: wname,
+      winningPattern: win.patternName,
+      winningCells: win.winningCells,
+      lastAction: 'BINGO! $wname completed ${win.patternName} and shouted Bingo!',
+      startedAt: state.startedAt,
+      endedAt: DateTime.now(),
+    );
+  }
+
+  /// Picks an uncalled number 1..25 for the AI on its turn based on [difficulty].
+  static int? pickAiCallNumber(
+    BingoGameState state,
+    String aiPlayerId,
+    BingoDifficulty difficulty, {
+    Random? rng,
+  }) {
+    final card = state.cards[aiPlayerId];
+    if (card == null) return null;
+
+    final uncalledIndices = <int>[];
+    for (int i = 0; i < card.cells.length; i++) {
+      if (!card.marked[i] && !state.drawnNumbers.contains(card.cells[i])) {
+        uncalledIndices.add(i);
+      }
+    }
+    if (uncalledIndices.isEmpty) return null;
+
+    final random = rng ?? Random();
+    if (difficulty == BingoDifficulty.easy ||
+        (difficulty == BingoDifficulty.medium && random.nextBool())) {
+      final pickIdx = uncalledIndices[random.nextInt(uncalledIndices.length)];
+      return card.cells[pickIdx];
+    }
+
+    // Strategic scoring across rows/cols/diagonals (or active pattern)
+    final candidateLines = _linesForPattern(state.pattern);
+    int bestIndex = uncalledIndices.first;
+    int bestScore = -1;
+
+    for (final idx in uncalledIndices) {
+      int score = 0;
+      for (final line in candidateLines) {
+        if (!line.contains(idx)) continue;
+        final markedInLine = line.where((cell) => card.marked[cell]).length;
+        // Immediate win line gets huge priority!
+        if (markedInLine == line.length - 1) {
+          score += 1000;
+        } else {
+          score += (markedInLine + 1) * (markedInLine + 1);
+        }
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        bestIndex = idx;
+      }
+    }
+
+    return card.cells[bestIndex];
+  }
+
+  static List<List<int>> _linesForPattern(BingoPattern pattern) {
+    switch (pattern) {
+      case BingoPattern.fourCorners:
+        return const [
+          [0, 4, 20, 24]
+        ];
+      case BingoPattern.xPattern:
+        return const [
+          [0, 6, 12, 18, 24],
+          [4, 8, 12, 16, 20],
+        ];
+      case BingoPattern.blackout:
+      case BingoPattern.classic:
+        return BingoCard.allStandardLines;
+    }
   }
 }

@@ -1,17 +1,22 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/session/client_session.dart';
-import '../../../features/auth/presentation/providers/auth_provider.dart';
 import '../../models/game_model.dart';
 import '../../registry/game_registry.dart';
 import '../../services/platform_api_service.dart';
 import 'package:hangman_reimagined/platform/theme/playned_design_tokens.dart';
+import 'playned_motion_primitives.dart';
 
 enum PlayNedButtonVariant { primary, secondary, outlined, ghost }
 
-/// High-precision interactive button with fluid micro-physics
+/// Tactile Claymorphic + Skeuomorphic mechanical button implementing:
+/// - Fitts's Law (>=48px generous hit height)
+/// - Anticipation + Squash & Stretch on press
+/// - Interruptible hover/press animations within Doherty threshold (<250ms)
+/// - Secondary action icon tilt & inner specular gloss
 class PlayNedButton extends StatefulWidget {
   final String label;
   final VoidCallback? onPressed;
@@ -49,96 +54,137 @@ class _PlayNedButtonState extends State<PlayNedButton> {
     final accent = widget.accentColor ?? widget.customAccent ?? PlayNedTokens.brandGold;
     final isEnabled = widget.onPressed != null && !widget.isLoading;
 
-    Color bg;
+    Color bgTop;
+    Color bgBottom;
     Color fg;
-    BorderSide border;
+    Color borderColor;
+    Color? lipColor;
 
     switch (widget.variant) {
       case PlayNedButtonVariant.primary:
-        bg = _isPressed
-            ? accent.withOpacity(0.88)
-            : (_isHovered ? PlayNedTokens.brandGoldBright : accent);
+        final base = _isHovered ? Color.lerp(accent, Colors.white, 0.12)! : accent;
+        bgTop = Color.lerp(base, Colors.white, 0.22)!;
+        bgBottom = Color.lerp(base, PlayNedTokens.neuDark, 0.14)!;
         fg = PlayNedTokens.textInverse;
-        border = BorderSide.none;
+        borderColor = Colors.white.withOpacity(0.38);
+        lipColor = PlayNedTokens.shadowLip(accent, 0.56);
         break;
       case PlayNedButtonVariant.secondary:
-        bg = _isPressed
-            ? PlayNedTokens.surfaceHover
-            : (_isHovered ? PlayNedTokens.surfaceElevated : PlayNedTokens.surface);
-        fg = _isHovered ? PlayNedTokens.textPrimary : PlayNedTokens.textSecondary;
-        border = BorderSide(
-          color: _isHovered ? PlayNedTokens.borderBright : PlayNedTokens.border,
-          width: 1,
-        );
+        final base = _isHovered ? PlayNedTokens.surfaceHover : PlayNedTokens.surfaceElevated;
+        bgTop = Color.lerp(base, Colors.white, 0.08)!;
+        bgBottom = Color.lerp(base, PlayNedTokens.neuDark, 0.18)!;
+        fg = PlayNedTokens.textPrimary;
+        borderColor = _isHovered ? accent.withOpacity(0.75) : Colors.white.withOpacity(0.14);
+        lipColor = PlayNedTokens.neuDark;
         break;
       case PlayNedButtonVariant.outlined:
-        bg = _isHovered ? accent.withOpacity(0.08) : Colors.transparent;
-        fg = _isHovered ? PlayNedTokens.textPrimary : accent;
-        border = BorderSide(
-          color: _isHovered ? accent : accent.withOpacity(0.5),
-          width: 1.2,
-        );
+        bgTop = _isHovered ? accent.withOpacity(0.22) : PlayNedTokens.surface;
+        bgBottom = _isHovered ? accent.withOpacity(0.14) : PlayNedTokens.surfaceRecessed;
+        fg = _isHovered ? Colors.white : accent;
+        borderColor = accent;
+        lipColor = PlayNedTokens.shadowLip(accent, 0.62);
         break;
       case PlayNedButtonVariant.ghost:
-        bg = _isHovered ? PlayNedTokens.surfaceHover : Colors.transparent;
+        bgTop = _isHovered ? PlayNedTokens.surfaceHover : Colors.transparent;
+        bgBottom = _isHovered ? PlayNedTokens.surface : Colors.transparent;
         fg = _isHovered ? PlayNedTokens.textPrimary : PlayNedTokens.textSecondary;
-        border = BorderSide.none;
+        borderColor = _isHovered ? PlayNedTokens.borderBright : Colors.transparent;
+        lipColor = null;
         break;
     }
 
-    final scale = _isPressed ? 0.98 : (_isHovered ? 1.015 : 1.0);
+    // Principle 4 & 7: Anticipation crouch + Squash & Stretch
+    final double pressOffset = _isPressed ? 3.5 : (_isHovered ? -2.0 : 0.0);
+    final double scaleX = _isPressed ? 1.035 : (_isHovered ? 1.02 : 1.0);
+    final double scaleY = _isPressed ? 0.93 : (_isHovered ? 1.02 : 1.0);
 
     return MouseRegion(
       cursor: isEnabled ? SystemMouseCursors.click : SystemMouseCursors.forbidden,
       onEnter: (_) => setState(() => _isHovered = true),
-      onExit: (_) => setState(() => _isHovered = false),
+      onExit: (_) => setState(() {
+        _isHovered = false;
+        _isPressed = false;
+      }),
       child: GestureDetector(
         onTapDown: (_) => isEnabled ? setState(() => _isPressed = true) : null,
         onTapUp: (_) => isEnabled ? setState(() => _isPressed = false) : null,
         onTapCancel: () => setState(() => _isPressed = false),
-        onTap: widget.onPressed,
-        child: AnimatedScale(
-          scale: scale,
-          duration: PlayNedTokens.animMicro,
-          curve: PlayNedTokens.animCurve,
-          child: AnimatedContainer(
-            duration: PlayNedTokens.animFast,
-            curve: PlayNedTokens.animCurve,
-            width: widget.width,
-            padding: widget.padding ??
-                const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-            decoration: BoxDecoration(
-              color: isEnabled ? bg : PlayNedTokens.surface.withOpacity(0.5),
-              borderRadius: BorderRadius.circular(PlayNedTokens.radiusSm),
-              border: Border.fromBorderSide(border),
-            ),
-            child: Row(
-              mainAxisSize: widget.width != null ? MainAxisSize.max : MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (widget.isLoading)
-                  SizedBox(
-                    width: 15,
-                    height: 15,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: fg),
+        onTap: isEnabled ? widget.onPressed : null,
+        child: AnimatedContainer(
+          duration: _isPressed ? PlayNedTokens.animAnticipation : PlayNedTokens.animDoherty,
+          curve: _isPressed ? Curves.easeOutCubic : PlayNedTokens.animSlowInOut,
+          transformAlignment: Alignment.center,
+          transform: Matrix4.identity()
+            ..translate(0.0, pressOffset)
+            ..scale(scaleX, scaleY),
+          constraints: const BoxConstraints(minHeight: PlayNedTokens.minFittsTarget),
+          width: widget.width,
+          padding: widget.padding ??
+              const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
+          decoration: BoxDecoration(
+            gradient: isEnabled
+                ? LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [bgTop, bgBottom],
                   )
-                else if (widget.icon != null) ...[
-                  Icon(widget.icon, size: 16, color: fg),
-                  const SizedBox(width: 8),
-                ],
-                Flexible(
-                  child: Text(
-                    widget.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: PlayNedTokens.buttonLabel.copyWith(
-                      color: fg,
-                      letterSpacing: 0.1,
+                : null,
+            color: isEnabled ? null : PlayNedTokens.surface.withOpacity(0.55),
+            borderRadius: BorderRadius.circular(PlayNedTokens.radiusMd),
+            border: borderColor == Colors.transparent
+                ? null
+                : Border.all(color: borderColor, width: 1.8),
+            boxShadow: (isEnabled && lipColor != null)
+                ? [
+                    if (widget.variant != PlayNedButtonVariant.ghost)
+                      BoxShadow(
+                        color: PlayNedTokens.neuLight.withOpacity(0.35),
+                        offset: const Offset(-2, -2),
+                        blurRadius: 6,
+                      ),
+                    if (!_isPressed)
+                      BoxShadow(
+                        color: lipColor,
+                        offset: const Offset(0, 5),
+                        blurRadius: 0,
+                      ),
+                    BoxShadow(
+                      color: Colors.black.withOpacity(_isPressed ? 0.2 : 0.42),
+                      offset: Offset(0, _isPressed ? 2 : 9),
+                      blurRadius: _isPressed ? 4 : 14,
                     ),
-                  ),
+                  ]
+                : null,
+          ),
+          child: Row(
+            mainAxisSize: widget.width != null ? MainAxisSize.max : MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (widget.isLoading)
+                SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2.2, color: fg),
+                )
+              else if (widget.icon != null) ...[
+                // Principle 16 (Secondary action): icon playfully tilts on hover
+                AnimatedRotation(
+                  turns: _isHovered && isEnabled ? -0.04 : 0.0,
+                  duration: PlayNedTokens.animFollowThrough,
+                  curve: PlayNedTokens.animOvershoot,
+                  child: Icon(widget.icon, size: 18, color: fg),
                 ),
+                const SizedBox(width: 8),
               ],
-            ),
+              Flexible(
+                child: Text(
+                  widget.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: PlayNedTokens.buttonLabel.copyWith(color: fg),
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -146,13 +192,14 @@ class _PlayNedButtonState extends State<PlayNedButton> {
   }
 }
 
-/// Standardized tactile container card for platform pages
+/// Pillow-plump Claymorphic + Neumorphic surface container.
 class PlayNedCard extends StatefulWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
   final Color? borderColor;
   final Color? backgroundColor;
   final VoidCallback? onTap;
+  final bool recessed;
 
   const PlayNedCard({
     super.key,
@@ -161,6 +208,7 @@ class PlayNedCard extends StatefulWidget {
     this.borderColor,
     this.backgroundColor,
     this.onTap,
+    this.recessed = false,
   });
 
   @override
@@ -172,38 +220,45 @@ class _PlayNedCardState extends State<PlayNedCard> {
 
   @override
   Widget build(BuildContext context) {
-    final border = Border.all(
-      color: widget.borderColor ?? (_isHovered ? PlayNedTokens.borderBright : PlayNedTokens.borderSubtle),
-      width: 1,
-    );
+    final baseColor = widget.backgroundColor ??
+        (_isHovered ? PlayNedTokens.surfaceElevated : PlayNedTokens.surface);
+
+    final decoration = widget.recessed
+        ? PlayNedTokens.neuDecoration(
+            recessed: true,
+            color: baseColor,
+            radius: PlayNedTokens.radiusLg,
+            accentBorder: widget.borderColor,
+          )
+        : PlayNedTokens.clayDecoration(
+            color: baseColor,
+            accentRim: widget.borderColor,
+            radius: PlayNedTokens.radiusLg,
+            depth: (widget.onTap != null && _isHovered) ? 8 : 5,
+            isHovered: _isHovered,
+          );
 
     final cardContent = AnimatedContainer(
-      duration: PlayNedTokens.animFast,
-      curve: PlayNedTokens.animCurve,
+      duration: PlayNedTokens.animDoherty,
+      curve: PlayNedTokens.animSlowInOut,
       padding: widget.padding,
-      decoration: BoxDecoration(
-        color: widget.backgroundColor ?? (_isHovered ? PlayNedTokens.surfaceElevated : PlayNedTokens.surface),
-        borderRadius: BorderRadius.circular(PlayNedTokens.radiusMd),
-        border: border,
-      ),
+      decoration: decoration,
       child: widget.child,
     );
 
     if (widget.onTap == null) return cardContent;
 
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _isHovered = true),
-      onExit: (_) => setState(() => _isHovered = false),
-      child: GestureDetector(
-        onTap: widget.onTap,
-        child: cardContent,
-      ),
+    return ClayTactileSurface(
+      onTap: widget.onTap,
+      onHoverChanged: (h) => setState(() => _isHovered = h),
+      hoverLift: 4,
+      hoverScale: 1.018,
+      child: cardContent,
     );
   }
 }
 
-/// Typographic category tag without rounded pill clichés
+/// Playful sticker-style category badge
 class GameCategoryBadge extends StatelessWidget {
   final String category;
   final Color? accentColor;
@@ -213,30 +268,39 @@ class GameCategoryBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = accentColor ?? PlayNedTokens.brandGold;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 5,
-          height: 5,
-          decoration: BoxDecoration(
-            color: accent,
-            shape: BoxShape.circle,
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: accent.withOpacity(0.16),
+        borderRadius: BorderRadius.circular(PlayNedTokens.radiusPill),
+        border: Border.all(color: accent.withOpacity(0.7), width: 1.3),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(
+              color: accent,
+              shape: BoxShape.circle,
+            ),
           ),
-        ),
-        const SizedBox(width: 6),
-        Text(
-          category,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: GoogleFonts.inter(
-            fontSize: 11.5,
-            fontWeight: FontWeight.w600,
-            color: PlayNedTokens.textSecondary,
-            letterSpacing: 0.1,
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              category,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.nunito(
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                color: Colors.white,
+              ),
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -253,24 +317,32 @@ class PlayerCountBadge extends StatelessWidget {
         ? (minPlayers == 1 ? "1 player" : "$minPlayers players")
         : "$minPlayers–$maxPlayers players";
 
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(
-          minPlayers == 1 ? Icons.person_outline : Icons.group_outlined,
-          size: 14,
-          color: PlayNedTokens.textMuted,
-        ),
-        const SizedBox(width: 4),
-        Text(
-          label,
-          style: GoogleFonts.inter(
-            fontSize: 11.5,
-            fontWeight: FontWeight.w500,
-            color: PlayNedTokens.textMuted,
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: PlayNedTokens.surfaceElevated,
+        borderRadius: BorderRadius.circular(PlayNedTokens.radiusPill),
+        border: Border.all(color: PlayNedTokens.border, width: 1.2),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            minPlayers == 1 ? Icons.person_outline : Icons.group_outlined,
+            size: 13,
+            color: PlayNedTokens.brandElectric,
           ),
-        ),
-      ],
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: GoogleFonts.nunito(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: PlayNedTokens.textSecondary,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -282,29 +354,37 @@ class DurationBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const Icon(Icons.schedule, size: 13, color: PlayNedTokens.textMuted),
-        const SizedBox(width: 4),
-        Text(
-          "~$minutes min",
-          style: GoogleFonts.inter(
-            fontSize: 11.5,
-            fontWeight: FontWeight.w500,
-            color: PlayNedTokens.textMuted,
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: PlayNedTokens.surfaceElevated,
+        borderRadius: BorderRadius.circular(PlayNedTokens.radiusXs),
+        border: Border.all(color: PlayNedTokens.borderSubtle, width: 1.2),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.schedule, size: 13, color: PlayNedTokens.brandGold),
+          const SizedBox(width: 4),
+          Text(
+            "~$minutes min",
+            style: GoogleFonts.nunito(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              color: PlayNedTokens.textSecondary,
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
 
-/// Editorial Section Header without generic uppercase eyebrows or full stops
+/// Playful Arcade Section Header with colorful accent pill
 class SectionHeader extends StatelessWidget {
   final String title;
   final String? subtitle;
-  final String? tag; // kept for compatibility, rendered subtly
+  final String? tag;
   final Widget? trailing;
 
   const SectionHeader({
@@ -317,40 +397,49 @@ class SectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: PlayNedTokens.sectionHeading,
+        Expanded(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                margin: const EdgeInsets.only(top: 5, right: 12),
+                width: 6,
+                height: 30,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [PlayNedTokens.brandGold, PlayNedTokens.terracotta],
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
                   ),
-                  if (subtitle != null) ...[
-                    const SizedBox(height: 6),
-                    Text(
-                      subtitle!,
-                      style: PlayNedTokens.bodyMuted,
-                    ),
-                  ],
-                ],
+                  borderRadius: BorderRadius.circular(6),
+                ),
               ),
-            ),
-            if (trailing != null) trailing!,
-          ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: PlayNedTokens.sectionHeading),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: 4),
+                      Text(subtitle!, style: PlayNedTokens.bodyMuted),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
+        if (trailing != null) trailing!,
       ],
     );
   }
 }
 
-/// Join Room Modal Dialog
+/// Join Room Cartoon Modal Dialog
 class JoinRoomDialog extends ConsumerStatefulWidget {
   const JoinRoomDialog({super.key});
 
@@ -398,7 +487,7 @@ class _JoinRoomDialogState extends ConsumerState<JoinRoomDialog> {
     try {
       final session = ref.read(clientSessionProvider);
       final api = ref.read(platformApiServiceProvider);
-      
+
       PlatformRoom room;
       try {
         room = await api.joinRoom(
@@ -409,7 +498,7 @@ class _JoinRoomDialogState extends ConsumerState<JoinRoomDialog> {
       } catch (_) {
         room = await api.getRoom(code);
       }
-      
+
       if (mounted) {
         Navigator.of(context).pop();
         context.push('/room/${room.roomCode}');
@@ -430,7 +519,7 @@ class _JoinRoomDialogState extends ConsumerState<JoinRoomDialog> {
       backgroundColor: PlayNedTokens.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(PlayNedTokens.radiusLg),
-        side: const BorderSide(color: PlayNedTokens.border, width: 1),
+        side: const BorderSide(color: PlayNedTokens.brandGold, width: 2.2),
       ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 440),
@@ -443,9 +532,15 @@ class _JoinRoomDialogState extends ConsumerState<JoinRoomDialog> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    "Join a match",
-                    style: PlayNedTokens.sectionHeading.copyWith(fontSize: 22),
+                  Row(
+                    children: [
+                      const Text("🎟️", style: TextStyle(fontSize: 22)),
+                      const SizedBox(width: 8),
+                      Text(
+                        "Join a match",
+                        style: PlayNedTokens.sectionHeading.copyWith(fontSize: 24),
+                      ),
+                    ],
                   ),
                   IconButton(
                     icon: const Icon(Icons.close, size: 18, color: PlayNedTokens.textSecondary),
@@ -461,42 +556,42 @@ class _JoinRoomDialogState extends ConsumerState<JoinRoomDialog> {
               const SizedBox(height: PlayNedTokens.space16),
               Text(
                 "YOUR PLAYER NAME",
-                style: GoogleFonts.inter(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
-                  color: PlayNedTokens.textSecondary,
-                  letterSpacing: 0.8,
+                style: GoogleFonts.fredoka(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: PlayNedTokens.brandElectric,
+                  letterSpacing: 0.6,
                 ),
               ),
               const SizedBox(height: 6),
               TextField(
                 controller: _nameController,
-                style: GoogleFonts.inter(color: PlayNedTokens.textPrimary, fontSize: 14),
+                style: GoogleFonts.nunito(color: PlayNedTokens.textPrimary, fontSize: 14, fontWeight: FontWeight.w700),
                 decoration: InputDecoration(
                   hintText: "Enter your display name",
-                  hintStyle: GoogleFonts.inter(color: PlayNedTokens.textMuted, fontSize: 14),
+                  hintStyle: GoogleFonts.nunito(color: PlayNedTokens.textMuted, fontSize: 14),
                   filled: true,
                   fillColor: PlayNedTokens.background,
                   prefixIcon: const Icon(Icons.person_outline, color: PlayNedTokens.brandGold, size: 18),
                   contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(PlayNedTokens.radiusSm),
-                    borderSide: const BorderSide(color: PlayNedTokens.border),
+                    borderSide: const BorderSide(color: PlayNedTokens.border, width: 1.5),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(PlayNedTokens.radiusSm),
-                    borderSide: const BorderSide(color: PlayNedTokens.brandGold, width: 1.5),
+                    borderSide: const BorderSide(color: PlayNedTokens.brandGold, width: 2.0),
                   ),
                 ),
               ),
               const SizedBox(height: PlayNedTokens.space16),
               Text(
                 "ROOM CODE",
-                style: GoogleFonts.inter(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
-                  color: PlayNedTokens.textSecondary,
-                  letterSpacing: 0.8,
+                style: GoogleFonts.fredoka(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: PlayNedTokens.brandGold,
+                  letterSpacing: 0.6,
                 ),
               ),
               const SizedBox(height: 6),
@@ -505,17 +600,17 @@ class _JoinRoomDialogState extends ConsumerState<JoinRoomDialog> {
                 textCapitalization: TextCapitalization.characters,
                 maxLength: 6,
                 autofocus: true,
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 26,
-                  fontWeight: FontWeight.w800,
+                style: GoogleFonts.fredoka(
+                  fontSize: 28,
+                  fontWeight: FontWeight.w700,
                   letterSpacing: 8.0,
                   color: PlayNedTokens.brandGold,
                 ),
                 textAlign: TextAlign.center,
                 decoration: InputDecoration(
                   hintText: "CODE",
-                  hintStyle: GoogleFonts.plusJakartaSans(
-                    fontSize: 22,
+                  hintStyle: GoogleFonts.fredoka(
+                    fontSize: 24,
                     letterSpacing: 6.0,
                     color: PlayNedTokens.textMuted,
                   ),
@@ -525,11 +620,11 @@ class _JoinRoomDialogState extends ConsumerState<JoinRoomDialog> {
                   contentPadding: const EdgeInsets.symmetric(vertical: 18),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(PlayNedTokens.radiusSm),
-                    borderSide: const BorderSide(color: PlayNedTokens.border),
+                    borderSide: const BorderSide(color: PlayNedTokens.border, width: 1.5),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(PlayNedTokens.radiusSm),
-                    borderSide: const BorderSide(color: PlayNedTokens.brandGold, width: 1.5),
+                    borderSide: const BorderSide(color: PlayNedTokens.brandGold, width: 2.0),
                   ),
                 ),
                 onSubmitted: (_) => _submitJoin(),
@@ -538,7 +633,7 @@ class _JoinRoomDialogState extends ConsumerState<JoinRoomDialog> {
                 const SizedBox(height: 10),
                 Text(
                   _errorMessage!,
-                  style: GoogleFonts.inter(fontSize: 12, color: PlayNedTokens.terracotta),
+                  style: GoogleFonts.nunito(fontSize: 12.5, fontWeight: FontWeight.w700, color: PlayNedTokens.terracotta),
                 ),
               ],
               const SizedBox(height: PlayNedTokens.space24),
@@ -563,11 +658,11 @@ class _JoinRoomDialogState extends ConsumerState<JoinRoomDialog> {
           ),
         ),
       ),
-    );
+    ).animate().scale(begin: const Offset(0.9, 0.9), end: const Offset(1, 1), duration: 220.ms, curve: Curves.easeOutBack);
   }
 }
 
-/// Create Room Modal Dialog with customizable options
+/// Create Room Cartoon Modal Dialog
 class CreateRoomDialog extends ConsumerStatefulWidget {
   final String? preselectedGameId;
 
@@ -623,13 +718,11 @@ class _CreateRoomDialogState extends ConsumerState<CreateRoomDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final game = PlayNedGameRegistry.getGame(_selectedGameId) ?? PlayNedGameRegistry.allGames.first;
-
     return Dialog(
       backgroundColor: PlayNedTokens.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(PlayNedTokens.radiusLg),
-        side: const BorderSide(color: PlayNedTokens.border, width: 1),
+        side: const BorderSide(color: PlayNedTokens.brandElectric, width: 2.2),
       ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 520),
@@ -642,9 +735,15 @@ class _CreateRoomDialogState extends ConsumerState<CreateRoomDialog> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    "Create a table",
-                    style: PlayNedTokens.sectionHeading.copyWith(fontSize: 22),
+                  Row(
+                    children: [
+                      const Text("🎮", style: TextStyle(fontSize: 22)),
+                      const SizedBox(width: 8),
+                      Text(
+                        "Create a table",
+                        style: PlayNedTokens.sectionHeading.copyWith(fontSize: 24),
+                      ),
+                    ],
                   ),
                   IconButton(
                     icon: const Icon(Icons.close, size: 18, color: PlayNedTokens.textSecondary),
@@ -660,8 +759,8 @@ class _CreateRoomDialogState extends ConsumerState<CreateRoomDialog> {
               const SizedBox(height: PlayNedTokens.space24),
               Text(
                 "Choose game",
-                style: GoogleFonts.inter(
-                  fontSize: 12,
+                style: GoogleFonts.fredoka(
+                  fontSize: 13,
                   fontWeight: FontWeight.w600,
                   color: PlayNedTokens.textSecondary,
                 ),
@@ -672,7 +771,7 @@ class _CreateRoomDialogState extends ConsumerState<CreateRoomDialog> {
                 decoration: BoxDecoration(
                   color: PlayNedTokens.background,
                   borderRadius: BorderRadius.circular(PlayNedTokens.radiusSm),
-                  border: Border.all(color: PlayNedTokens.border),
+                  border: Border.all(color: PlayNedTokens.border, width: 1.5),
                 ),
                 child: DropdownButtonHideUnderline(
                   child: DropdownButton<String>(
@@ -684,11 +783,11 @@ class _CreateRoomDialogState extends ConsumerState<CreateRoomDialog> {
                         value: g.id,
                         child: Row(
                           children: [
-                            Icon(g.icon, size: 16, color: g.accentColor),
+                            Icon(g.icon, size: 18, color: g.accentColor),
                             const SizedBox(width: 10),
                             Text(
                               g.name,
-                              style: PlayNedTokens.body.copyWith(fontWeight: FontWeight.w500),
+                              style: PlayNedTokens.body.copyWith(fontWeight: FontWeight.w700),
                             ),
                           ],
                         ),
@@ -703,8 +802,8 @@ class _CreateRoomDialogState extends ConsumerState<CreateRoomDialog> {
               const SizedBox(height: PlayNedTokens.space20),
               Text(
                 "Mode",
-                style: GoogleFonts.inter(
-                  fontSize: 12,
+                style: GoogleFonts.fredoka(
+                  fontSize: 13,
                   fontWeight: FontWeight.w600,
                   color: PlayNedTokens.textSecondary,
                 ),
@@ -753,7 +852,7 @@ class _CreateRoomDialogState extends ConsumerState<CreateRoomDialog> {
           ),
         ),
       ),
-    );
+    ).animate().scale(begin: const Offset(0.9, 0.9), end: const Offset(1, 1), duration: 220.ms, curve: Curves.easeOutBack);
   }
 }
 
@@ -778,11 +877,11 @@ class _ModeSelectButton extends StatelessWidget {
         duration: PlayNedTokens.animFast,
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
         decoration: BoxDecoration(
-          color: isSelected ? PlayNedTokens.brandGold.withOpacity(0.12) : PlayNedTokens.background,
+          color: isSelected ? PlayNedTokens.brandGold.withOpacity(0.18) : PlayNedTokens.background,
           borderRadius: BorderRadius.circular(PlayNedTokens.radiusSm),
           border: Border.all(
             color: isSelected ? PlayNedTokens.brandGold : PlayNedTokens.border,
-            width: isSelected ? 1.4 : 1.0,
+            width: 2.0,
           ),
         ),
         child: Row(
@@ -790,16 +889,19 @@ class _ModeSelectButton extends StatelessWidget {
           children: [
             Icon(
               icon,
-              size: 15,
+              size: 16,
               color: isSelected ? PlayNedTokens.brandGold : PlayNedTokens.textSecondary,
             ),
             const SizedBox(width: 8),
-            Text(
-              label,
-              style: GoogleFonts.inter(
-                fontSize: 12,
-                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                color: isSelected ? PlayNedTokens.brandGold : PlayNedTokens.textSecondary,
+            Flexible(
+              child: Text(
+                label,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.fredoka(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: isSelected ? PlayNedTokens.brandGold : PlayNedTokens.textSecondary,
+                ),
               ),
             ),
           ],
@@ -809,7 +911,7 @@ class _ModeSelectButton extends StatelessWidget {
   }
 }
 
-/// Subtle ambient canvas illumination without artificial noise or grain
+/// Playful cartoon arcade canvas backdrop with glowing orbs & geometric doodles
 class PlayNedBackgroundPattern extends StatelessWidget {
   final Widget child;
 
@@ -821,20 +923,30 @@ class PlayNedBackgroundPattern extends StatelessWidget {
       children: [
         Positioned.fill(
           child: Container(
-            color: PlayNedTokens.background,
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  Color(0xFF0E1329),
+                  Color(0xFF111938),
+                  Color(0xFF0D1126),
+                ],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+            ),
           ),
         ),
         Positioned(
           top: -120,
           right: -80,
           child: Container(
-            width: 600,
-            height: 600,
+            width: 520,
+            height: 520,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               gradient: RadialGradient(
                 colors: [
-                  PlayNedTokens.brandGold.withOpacity(0.04),
+                  PlayNedTokens.brandGold.withOpacity(0.10),
                   Colors.transparent,
                 ],
               ),
@@ -842,24 +954,62 @@ class PlayNedBackgroundPattern extends StatelessWidget {
           ),
         ),
         Positioned(
-          bottom: 100,
-          left: -100,
+          top: 260,
+          left: -140,
           child: Container(
-            width: 500,
-            height: 500,
+            width: 480,
+            height: 480,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               gradient: RadialGradient(
                 colors: [
-                  PlayNedTokens.brandElectric.withOpacity(0.03),
+                  PlayNedTokens.brandElectric.withOpacity(0.10),
                   Colors.transparent,
                 ],
               ),
             ),
           ),
         ),
+        Positioned(
+          bottom: -100,
+          right: 80,
+          child: Container(
+            width: 420,
+            height: 420,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: RadialGradient(
+                colors: [
+                  PlayNedTokens.accentBluff.withOpacity(0.08),
+                  Colors.transparent,
+                ],
+              ),
+            ),
+          ),
+        ),
+        Positioned.fill(
+          child: IgnorePointer(
+            child: CustomPaint(painter: _ArcadeDoodleBackdropPainter()),
+          ),
+        ),
         child,
       ],
     );
   }
+}
+
+class _ArcadeDoodleBackdropPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final dotPaint = Paint()..color = Colors.white.withOpacity(0.035);
+    const spacing = 48.0;
+    for (double x = 24; x < size.width; x += spacing) {
+      for (double y = 24; y < size.height; y += spacing) {
+        canvas.drawCircle(Offset(x, y), 1.6, dotPaint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

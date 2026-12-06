@@ -8,6 +8,8 @@ class BingoCardWidget extends StatelessWidget {
   final BingoCard card;
   final String playerTitle;
   final bool isLocalPlayer;
+  final bool isInteractive;
+  final ValueChanged<int>? onNumberTap;
   final Color accentColor;
   final List<int> winningCells;
   final int? lastCalledNumber;
@@ -17,6 +19,8 @@ class BingoCardWidget extends StatelessWidget {
     required this.card,
     required this.playerTitle,
     this.isLocalPlayer = true,
+    this.isInteractive = false,
+    this.onNumberTap,
     this.accentColor = PlayNedTokens.brandGold,
     this.winningCells = const [],
     this.lastCalledNumber,
@@ -24,70 +28,79 @@ class BingoCardWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final completedLines = card.completedLinesCount;
+    final lineCells = card.completedLineCells;
+
     return Container(
-      constraints: const BoxConstraints(maxWidth: 420),
+      constraints: const BoxConstraints(maxWidth: 440),
       decoration: BoxDecoration(
         color: PlayNedTokens.surface,
-        borderRadius: BorderRadius.circular(PlayNedTokens.radiusMd),
+        borderRadius: BorderRadius.circular(PlayNedTokens.radiusLg),
         border: Border.all(
           color: winningCells.isNotEmpty
-              ? accentColor.withOpacity(0.8)
-              : PlayNedTokens.border,
-          width: winningCells.isNotEmpty ? 2.0 : 1.2,
+              ? accentColor
+              : (isInteractive ? accentColor.withOpacity(0.85) : PlayNedTokens.borderBright),
+          width: 2.2,
         ),
         boxShadow: [
           BoxShadow(
-            color: winningCells.isNotEmpty
-                ? accentColor.withOpacity(0.25)
-                : Colors.black.withOpacity(0.35),
-            blurRadius: winningCells.isNotEmpty ? 18 : 10,
-            offset: const Offset(0, 4),
+            color: PlayNedTokens.shadowLip(
+              winningCells.isNotEmpty || isInteractive ? accentColor : PlayNedTokens.cartoonOutline,
+              0.55,
+            ),
+            offset: const Offset(0, 5),
+          ),
+          BoxShadow(
+            color: Colors.black.withOpacity(0.35),
+            blurRadius: 16,
+            offset: const Offset(0, 8),
           ),
         ],
       ),
-      padding: const EdgeInsets.all(PlayNedTokens.space12),
+      padding: const EdgeInsets.all(PlayNedTokens.space14),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Player Card Title & Marked Counter
+          // Player Card Title & Crossed-Off Counter
           Padding(
-            padding: const EdgeInsets.only(bottom: PlayNedTokens.space8),
+            padding: const EdgeInsets.only(bottom: PlayNedTokens.space10),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Row(
                   children: [
                     Container(
-                      width: 8,
-                      height: 8,
+                      width: 10,
+                      height: 10,
                       decoration: BoxDecoration(
-                        color: accentColor,
+                        color: isInteractive ? PlayNedTokens.sageGreen : accentColor,
                         shape: BoxShape.circle,
+                        border: Border.all(color: PlayNedTokens.cartoonOutline, width: 1.5),
                       ),
                     ),
                     const SizedBox(width: 8),
                     Text(
                       playerTitle.toUpperCase(),
-                      style: GoogleFonts.inter(
-                        fontSize: 12,
+                      style: GoogleFonts.fredoka(
+                        fontSize: 15,
                         fontWeight: FontWeight.w700,
-                        letterSpacing: 0.8,
+                        letterSpacing: 0.6,
                         color: PlayNedTokens.textPrimary,
                       ),
                     ),
                   ],
                 ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
                     color: PlayNedTokens.surfaceElevated,
                     borderRadius: BorderRadius.circular(PlayNedTokens.radiusPill),
-                    border: Border.all(color: PlayNedTokens.borderSubtle),
+                    border: Border.all(color: accentColor.withOpacity(0.5), width: 1.5),
                   ),
                   child: Text(
-                    '${card.markedCount}/25 MARKED',
-                    style: GoogleFonts.spaceMono(
-                      fontSize: 10,
+                    '${card.markedCount}/25 CROSSED',
+                    style: GoogleFonts.fredoka(
+                      fontSize: 11,
                       fontWeight: FontWeight.w700,
                       color: accentColor,
                     ),
@@ -97,26 +110,39 @@ class BingoCardWidget extends StatelessWidget {
             ),
           ),
 
-          // B-I-N-G-O Header Row
+          // B-I-N-G-O Header Row (letters light up per completed line!)
           Row(
             children: List.generate(5, (colIdx) {
               final letter = BingoEngine.columnLetters[colIdx];
+              final lit = completedLines > colIdx;
               return Expanded(
-                child: Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 2.5),
+                child: AnimatedContainer(
+                  duration: PlayNedTokens.animFast,
+                  margin: const EdgeInsets.symmetric(horizontal: 3),
                   padding: const EdgeInsets.symmetric(vertical: 6),
                   decoration: BoxDecoration(
-                    color: accentColor.withOpacity(0.12),
+                    color: lit ? accentColor : accentColor.withOpacity(0.14),
                     borderRadius: BorderRadius.circular(PlayNedTokens.radiusSm),
-                    border: Border.all(color: accentColor.withOpacity(0.3)),
+                    border: Border.all(
+                      color: lit ? PlayNedTokens.cartoonOutline : accentColor.withOpacity(0.45),
+                      width: 1.8,
+                    ),
+                    boxShadow: lit
+                        ? [
+                            BoxShadow(
+                              color: PlayNedTokens.shadowLip(accentColor, 0.5),
+                              offset: const Offset(0, 2),
+                            ),
+                          ]
+                        : null,
                   ),
                   child: Center(
                     child: Text(
                       letter,
-                      style: GoogleFonts.outfit(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w900,
-                        color: accentColor,
+                      style: GoogleFonts.fredoka(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                        color: lit ? PlayNedTokens.textInverse : accentColor,
                         letterSpacing: 1.2,
                       ),
                     ),
@@ -125,21 +151,21 @@ class BingoCardWidget extends StatelessWidget {
               );
             }),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
 
-          // 5x5 Number Grid
+          // 5x5 Number Grid (1..25 uniquely arranged, clickable on your turn!)
           GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 5,
-              crossAxisSpacing: 5,
-              mainAxisSpacing: 5,
+              crossAxisSpacing: 6,
+              mainAxisSpacing: 6,
               childAspectRatio: 1.0,
             ),
             itemCount: 25,
             itemBuilder: (context, idx) {
-              return _buildCell(context, idx);
+              return _buildCell(context, idx, lineCells);
             },
           ),
         ],
@@ -147,114 +173,137 @@ class BingoCardWidget extends StatelessWidget {
     );
   }
 
-  Widget _buildCell(BuildContext context, int index) {
-    final isFree = card.isFree(index);
+  Widget _buildCell(BuildContext context, int index, Set<int> lineCells) {
     final number = card.getNumber(index);
     final isMarked = card.isMarked(index);
-    final isWinningCell = winningCells.contains(index);
+    final isWinningCell = winningCells.contains(index) || lineCells.contains(index);
     final isJustCalled = lastCalledNumber != null && number == lastCalledNumber;
-    final letter = BingoEngine.columnLetters[index % 5];
+    final canCallThis = isInteractive && !isMarked && onNumberTap != null && number > 0;
 
-    final semanticLabel = isFree
-        ? 'Free space, automatically marked'
-        : 'Bingo cell $letter$number, ${isMarked ? "marked" : "unmarked"}';
+    final semanticLabel =
+        'Bingo square $number, ${isMarked ? "crossed off" : (canCallThis ? "tap to call" : "open")}';
 
-    // Cell background styling
     Color bgColor;
     Color borderColor;
     Color textColor;
 
     if (isWinningCell) {
-      bgColor = accentColor.withOpacity(0.38);
-      borderColor = accentColor;
+      bgColor = PlayNedTokens.sageGreen.withOpacity(0.32);
+      borderColor = PlayNedTokens.sageGreen;
       textColor = PlayNedTokens.textPrimary;
-    } else if (isFree) {
-      bgColor = accentColor.withOpacity(0.20);
-      borderColor = accentColor.withOpacity(0.5);
-      textColor = accentColor;
     } else if (isMarked) {
       bgColor = isJustCalled
-          ? accentColor.withOpacity(0.32)
+          ? accentColor.withOpacity(0.35)
           : accentColor.withOpacity(0.22);
-      borderColor = accentColor.withOpacity(0.65);
+      borderColor = accentColor;
       textColor = PlayNedTokens.textPrimary;
     } else {
-      bgColor = PlayNedTokens.surfaceElevated;
-      borderColor = PlayNedTokens.borderSubtle;
-      textColor = PlayNedTokens.textSecondary;
+      bgColor = canCallThis
+          ? PlayNedTokens.surfaceHover
+          : PlayNedTokens.surfaceElevated;
+      borderColor = canCallThis
+          ? PlayNedTokens.borderBright
+          : PlayNedTokens.border;
+      textColor = PlayNedTokens.textPrimary;
     }
 
     return Semantics(
       label: semanticLabel,
-      button: true,
-      child: AnimatedContainer(
-        duration: PlayNedTokens.animFast,
-        curve: PlayNedTokens.animCurve,
-        decoration: BoxDecoration(
-          color: bgColor,
+      button: canCallThis,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: canCallThis ? () => onNumberTap!(number) : null,
           borderRadius: BorderRadius.circular(PlayNedTokens.radiusSm),
-          border: Border.all(
-            color: borderColor,
-            width: isWinningCell ? 2.0 : (isMarked ? 1.5 : 1.0),
-          ),
-          boxShadow: isWinningCell
-              ? [
-                  BoxShadow(
-                    color: accentColor.withOpacity(0.4),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  )
-                ]
-              : null,
-        ),
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            // Marked tactile check badge in top-right corner
-            if (isMarked && !isFree)
-              Positioned(
-                top: 2,
-                right: 3,
-                child: Icon(
-                  Icons.check_circle_rounded,
-                  size: 10,
-                  color: isWinningCell ? PlayNedTokens.textPrimary : accentColor,
-                ),
+          child: AnimatedContainer(
+            duration: PlayNedTokens.animFast,
+            curve: PlayNedTokens.animCurve,
+            decoration: BoxDecoration(
+              color: bgColor,
+              borderRadius: BorderRadius.circular(PlayNedTokens.radiusSm),
+              border: Border.all(
+                color: borderColor,
+                width: isWinningCell || isMarked ? 2.2 : 1.6,
               ),
-
-            // Number or FREE Text
-            if (isFree)
-              Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.star_rounded,
-                    size: 16,
-                    color: accentColor,
-                  ),
-                  Text(
-                    'FREE',
-                    style: GoogleFonts.outfit(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 0.5,
-                      color: accentColor,
+              boxShadow: [
+                BoxShadow(
+                  color: isWinningCell
+                      ? PlayNedTokens.shadowLip(PlayNedTokens.sageGreen, 0.5)
+                      : PlayNedTokens.cartoonOutline.withOpacity(isMarked ? 0.45 : 0.75),
+                  offset: Offset(0, isMarked ? 1.5 : 3),
+                ),
+              ],
+            ),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                // Subtle diagonal paper-and-pencil X strike on crossed cells
+                if (isMarked)
+                  Positioned.fill(
+                    child: CustomPaint(
+                      painter: _CrossOffPainter(
+                        color: isWinningCell
+                            ? PlayNedTokens.sageGreen.withOpacity(0.55)
+                            : accentColor.withOpacity(0.42),
+                      ),
                     ),
                   ),
-                ],
-              )
-            else
-              Text(
-                '$number',
-                style: GoogleFonts.spaceMono(
-                  fontSize: 15,
-                  fontWeight: isMarked ? FontWeight.w900 : FontWeight.w600,
-                  color: textColor,
+
+                // Corner checkmark
+                if (isMarked)
+                  Positioned(
+                    top: 3,
+                    right: 4,
+                    child: Icon(
+                      Icons.check_circle_rounded,
+                      size: 11,
+                      color: isWinningCell ? PlayNedTokens.sageGreen : accentColor,
+                    ),
+                  ),
+
+                Text(
+                  '$number',
+                  style: GoogleFonts.fredoka(
+                    fontSize: 18,
+                    fontWeight: isMarked ? FontWeight.w700 : FontWeight.w600,
+                    color: isMarked ? textColor.withOpacity(0.95) : textColor,
+                  ),
                 ),
-              ),
-          ],
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
+}
+
+class _CrossOffPainter extends CustomPainter {
+  final Color color;
+
+  const _CrossOffPainter({required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 3.0
+      ..strokeCap = StrokeCap.round;
+
+    const inset = 9.0;
+    canvas.drawLine(
+      const Offset(inset, inset),
+      Offset(size.width - inset, size.height - inset),
+      paint,
+    );
+    canvas.drawLine(
+      Offset(size.width - inset, inset),
+      Offset(inset, size.height - inset),
+      paint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _CrossOffPainter oldDelegate) =>
+      oldDelegate.color != color;
 }

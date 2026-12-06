@@ -8,7 +8,10 @@ import '../../../../features/auth/presentation/providers/auth_provider.dart';
 import '../../../../platform/services/platform_api_service.dart';
 import '../../data/cricket_dataset.dart';
 import '../../domain/models/cricket_models.dart';
+import '../../domain/services/hand_cricket_clash.dart';
 import '../widgets/chit_bowl_widget.dart';
+import '../widgets/hand_clash_arena.dart';
+import '../widgets/hand_cricket_number_pad.dart';
 
 class SquadSlotDef {
   final String key;
@@ -147,9 +150,10 @@ class CricketDraftGamePage extends ConsumerStatefulWidget {
 
 class _CricketDraftGamePageState extends ConsumerState<CricketDraftGamePage> {
   String _p1Name = 'Player 1';
-  String _p2Name = 'Player 2';
+  String _p2Name = 'Cricket AI';
   final String _p1Id = 'p1';
   final String _p2Id = 'p2';
+  bool _isVsAi = true;
 
   // Draft State
   String _status = 'drafting'; // drafting, draft_complete, live_match, innings_break, match_finished
@@ -200,7 +204,11 @@ class _CricketDraftGamePageState extends ConsumerState<CricketDraftGamePage> {
 
   int _strikerIndex = 0;
   int _nonStrikerIndex = 1;
-  String _lastBallCommentary = "Match is about to begin! 5 overs per side.";
+  int? _lockedBowlerNumber;
+  int? _lastBatterNumber;
+  int? _lastBowlerNumber;
+  bool? _lastWasWicket;
+  String _lastBallCommentary = "Match is about to begin! Pick 0–6 on every ball — matching numbers = OUT!";
   String _lastOutcomeBadge = "READY";
   String? _winnerName;
   String _matchSummary = '';
@@ -213,7 +221,7 @@ class _CricketDraftGamePageState extends ConsumerState<CricketDraftGamePage> {
     super.initState();
     final auth = ref.read(authProvider);
     _p1Name = auth.username ?? "Player 1";
-    _p2Name = "Player 2";
+    _p2Name = _isVsAi ? "Cricket AI" : "Player 2";
   }
 
   @override
@@ -413,11 +421,60 @@ class _CricketDraftGamePageState extends ConsumerState<CricketDraftGamePage> {
 
       if (_currentPickIdx >= _draftOrder.length) {
         _status = 'draft_complete';
-        _lastActionMsg = "Draft Completed! Both squads fully assembled into 5 tactical sections. Launch the Ball-by-Ball Live 5-Over Clash!";
+        _lastActionMsg = "Draft Completed! Both squads assembled. Start the Live 5-Over Number Clash!";
       } else {
         _lastActionMsg = "$pname assigned ${player.name} as ${slotDef.title} (${player.draftCost} pts). $_currentTurnName is now on the clock!";
       }
     });
+
+    if (_isVsAi && _status == 'drafting' && _currentTurnPid == _p2Id) {
+      _autoDraftForAi();
+    }
+  }
+
+  void _autoDraftForAi() {
+    while (_isVsAi && _status == 'drafting' && _currentTurnPid == _p2Id) {
+      final emptyKeys = _getEmptySlotKeys(_p2Id);
+      if (emptyKeys.isEmpty) break;
+      final slotKey = emptyKeys.first;
+      final slotDef = squadSlotDefs.firstWhere((s) => s.key == slotKey);
+      final allDrafted = {..._drafted[_p1Id]!, ..._drafted[_p2Id]!};
+      final budgetLeft = _budget[_p2Id]!;
+      final slotsLeft = emptyKeys.length;
+      final maxSpend = (budgetLeft - (slotsLeft - 1) * 10).clamp(10, budgetLeft);
+
+      final affordable = CricketDataset.allPlayers
+          .where((p) => !allDrafted.contains(p.id) && p.draftCost <= budgetLeft)
+          .toList();
+      if (affordable.isEmpty) break;
+
+      var candidates = affordable
+          .where((p) => slotDef.recommendedRoles.contains(p.role) && p.draftCost <= maxSpend)
+          .toList();
+      if (candidates.isEmpty) {
+        candidates = affordable.where((p) => p.draftCost <= maxSpend).toList();
+      }
+      if (candidates.isEmpty) {
+        candidates = affordable;
+      }
+
+      candidates.shuffle();
+      final chosen = candidates.first;
+
+      setState(() {
+        _squadSlots[_p2Id]![slotKey] = chosen.id;
+        _drafted[_p2Id]!.add(chosen.id);
+        _budget[_p2Id] = _budget[_p2Id]! - chosen.draftCost;
+        _currentPickIdx += 1;
+
+        if (_currentPickIdx >= _draftOrder.length) {
+          _status = 'draft_complete';
+          _lastActionMsg = "Draft Completed! Both squads assembled. Start the Live 5-Over Number Clash!";
+        } else {
+          _lastActionMsg = "$_p2Name drafted ${chosen.name} (${chosen.draftCost} pts). $_currentTurnName is now on the clock!";
+        }
+      });
+    }
   }
 
   // --- LIVE 5-OVER BALL-BY-BALL ENGINE ---
@@ -433,11 +490,15 @@ class _CricketDraftGamePageState extends ConsumerState<CricketDraftGamePage> {
       _innings2Runs = 0;
       _innings2Wickets = 0;
       _targetScore = 0;
+      _lockedBowlerNumber = null;
+      _lastBatterNumber = null;
+      _lastBowlerNumber = null;
+      _lastWasWicket = null;
       _in1BallLog.clear();
       _in2BallLog.clear();
       _winnerName = null;
       _matchSummary = '';
-      _lastBallCommentary = "$_p1Name is batting first! Opening pair walks out to the middle.";
+      _lastBallCommentary = "$_p1Name is batting first! Pick 0–6 — matching numbers = OUT!";
       _lastOutcomeBadge = "START";
     });
   }
@@ -510,7 +571,41 @@ class _CricketDraftGamePageState extends ConsumerState<CricketDraftGamePage> {
     return CricketDataset.getPlayerById(id ?? '') ?? CricketDataset.allPlayers[0];
   }
 
+  void _handleAiNumberTurn(int humanNumber) {
+    final isHumanBatting = (_liveInnings == 1);
+    final aiNumber = HandCricketClash.pickAiNumber();
+    _playNumberClashBall(
+      batterNumber: isHumanBatting ? humanNumber : aiNumber,
+      bowlerNumber: isHumanBatting ? aiNumber : humanNumber,
+    );
+  }
+
+  void _lockPassPlayBowlerNumber(int bowlerNumber) {
+    setState(() {
+      _lockedBowlerNumber = bowlerNumber;
+      final bowlingName = (_liveInnings == 1) ? _p2Name : _p1Name;
+      final battingName = (_liveInnings == 1) ? _p1Name : _p2Name;
+      _lastBallCommentary = "$bowlingName locked in their secret number! Pass to $battingName to pick 0–6.";
+    });
+  }
+
+  void _playPassPlayBatterNumber(int batterNumber) {
+    final bowlerNumber = _lockedBowlerNumber;
+    if (bowlerNumber == null) return;
+    _playNumberClashBall(
+      batterNumber: batterNumber,
+      bowlerNumber: bowlerNumber,
+    );
+  }
+
   void _bowlNextBall() {
+    _playNumberClashBall(
+      batterNumber: HandCricketClash.pickAiNumber(),
+      bowlerNumber: HandCricketClash.pickAiNumber(),
+    );
+  }
+
+  void _playNumberClashBall({required int batterNumber, required int bowlerNumber}) {
     if (_status != 'live_match') return;
 
     final isInn1 = (_liveInnings == 1);
@@ -530,87 +625,30 @@ class _CricketDraftGamePageState extends ConsumerState<CricketDraftGamePage> {
     final bScore = battersMap[striker.id] ?? BatterScore(playerId: striker.id, name: striker.name);
     final bowlScore = bowlersMap[activeBowler.id] ?? BowlerScore(playerId: activeBowler.id, name: activeBowler.name);
 
-    // Finisher boost in death overs
-    final isDeathOver = overNum >= 4;
-    final finisherId = _squadSlots[isInn1 ? _p1Id : _p2Id]!['finisher'];
-    final isFinisher = striker.id == finisherId;
-    int powerBonus = (isDeathOver && isFinisher) ? 18 : 0;
+    final clash = HandCricketClash.resolve(
+      batterNumber: batterNumber,
+      bowlerNumber: bowlerNumber,
+      batterName: striker.name,
+      bowlerName: activeBowler.name,
+    );
 
-    final random = Random();
-    final roll = random.nextInt(100) + ((striker.battingRating - activeBowler.bowlingRating) ~/ 3) + powerBonus;
-
-    int runsScored = 0;
-    bool isWkt = false;
-    String badge = '•';
-    String comm = '';
+    final int runsScored = clash.runs;
+    final bool isWkt = clash.isWicket;
+    final String badge = clash.outcomeBadge;
+    final String comm = clash.commentary;
 
     bScore.balls += 1;
     bowlScore.balls += 1;
 
-    if (roll < 12) {
-      // Wicket
-      isWkt = true;
-      runsScored = 0;
-      badge = 'W';
+    if (isWkt) {
       bScore.isOut = true;
-      bScore.dismissal = "b ${activeBowler.name}";
+      bScore.dismissal = "b ${activeBowler.name} ($batterNumber=$bowlerNumber)";
       bowlScore.wickets += 1;
-
-      final wktComms = [
-        "OUT! Clean bowled! ${activeBowler.name} crashes through ${striker.name}'s defense with a thunderous delivery!",
-        "WICKET! Caught at long-on! ${striker.name} tries to go big but finds the fielder off ${activeBowler.name}!",
-        "EDGED AND TAKEN! Superb seam movement from ${activeBowler.name} gets the outside edge of ${striker.name}!",
-        "LBW! Pinpoint yorker from ${activeBowler.name} traps ${striker.name} right in front of the stumps!",
-      ];
-      comm = wktComms[random.nextInt(wktComms.length)];
-    } else if (roll > 86) {
-      // Six
-      runsScored = 6;
-      badge = '6';
-      bScore.runs += 6;
-      bScore.sixes += 1;
-      bowlScore.runs += 6;
-
-      final sixComms = [
-        "SIX! Massive blow! ${striker.name} launches ${activeBowler.name} way back into the top tier!",
-        "MAXIMUM! Cracking sound off the bat as ${striker.name} deposits ${activeBowler.name} over long-off!",
-        "SIX RUNS! Slog-sweep perfection from ${striker.name}! Clears the mid-wicket boundary with authority!",
-      ];
-      comm = sixComms[random.nextInt(sixComms.length)];
-      if (isFinisher && isDeathOver) comm += " (⚡ Finisher Death-Over Boost!)";
-    } else if (roll > 68) {
-      // Four
-      runsScored = 4;
-      badge = '4';
-      bScore.runs += 4;
-      bScore.fours += 1;
-      bowlScore.runs += 4;
-
-      final fourComms = [
-        "FOUR! Exquisite cover drive from ${striker.name}! Races across the turf to the ropes.",
-        "BOUNDARY! Pulled away with authority into the deep square leg gap by ${striker.name}!",
-        "FOUR RUNS! Steered delicately past backward point for a pristine boundary!",
-      ];
-      comm = fourComms[random.nextInt(fourComms.length)];
-    } else if (roll > 50) {
-      // Two runs
-      runsScored = 2;
-      badge = '2';
-      bScore.runs += 2;
-      bowlScore.runs += 2;
-      comm = "Pushed into the deep gap, excellent hard running between the wickets for 2 runs.";
-    } else if (roll > 28) {
-      // Single
-      runsScored = 1;
-      badge = '1';
-      bScore.runs += 1;
-      bowlScore.runs += 1;
-      comm = "Dug out to mid-off, sharp scamper through for a single. Strike rotated.";
     } else {
-      // Dot ball
-      runsScored = 0;
-      badge = '•';
-      comm = "Dot ball! Excellent tight line from ${activeBowler.name}, beaten outside the off stump.";
+      bScore.runs += runsScored;
+      if (runsScored == 6) bScore.sixes += 1;
+      if (runsScored == 4) bScore.fours += 1;
+      bowlScore.runs += runsScored;
     }
 
     final ballRecord = DraftBallRecord(
@@ -627,6 +665,10 @@ class _CricketDraftGamePageState extends ConsumerState<CricketDraftGamePage> {
 
     setState(() {
       _currentBallInInnings = currentBall;
+      _lockedBowlerNumber = null;
+      _lastBatterNumber = batterNumber;
+      _lastBowlerNumber = bowlerNumber;
+      _lastWasWicket = isWkt;
       _lastBallCommentary = "Ov $overNum.$ballInOver: $comm";
       _lastOutcomeBadge = badge;
 
@@ -688,8 +730,12 @@ class _CricketDraftGamePageState extends ConsumerState<CricketDraftGamePage> {
     setState(() {
       _liveInnings = 2;
       _currentBallInInnings = 0;
+      _lockedBowlerNumber = null;
+      _lastBatterNumber = null;
+      _lastBowlerNumber = null;
+      _lastWasWicket = null;
       _status = 'live_match';
-      _lastBallCommentary = "2nd Innings Underway! $_p2Name requires $_targetScore runs off 30 balls to win.";
+      _lastBallCommentary = "2nd Innings Underway! $_p2Name requires $_targetScore runs off 30 balls. Pick 0–6!";
       _lastOutcomeBadge = "CHASE";
     });
   }
@@ -790,6 +836,11 @@ class _CricketDraftGamePageState extends ConsumerState<CricketDraftGamePage> {
       _winnerName = null;
       _matchSummary = '';
       _isAutoPlaying = false;
+      _lockedBowlerNumber = null;
+      _lastBatterNumber = null;
+      _lastBowlerNumber = null;
+      _lastWasWicket = null;
+      _p2Name = _isVsAi ? "Cricket AI" : "Player 2";
     });
   }
 
@@ -851,6 +902,53 @@ class _CricketDraftGamePageState extends ConsumerState<CricketDraftGamePage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (_status == 'drafting') ...[
+            Row(
+              children: [
+                Expanded(
+                  child: ChoiceChip(
+                    label: Center(
+                      child: Text("VS CRICKET AI (SOLO)", style: GoogleFonts.inter(fontSize: 11.5, fontWeight: FontWeight.bold)),
+                    ),
+                    selected: _isVsAi,
+                    selectedColor: const Color(0xFFE5A93C),
+                    backgroundColor: const Color(0xFF0E1D15),
+                    labelStyle: TextStyle(color: _isVsAi ? const Color(0xFF0F1E16) : const Color(0xFFA9A396)),
+                    side: BorderSide(color: _isVsAi ? const Color(0xFFE5A93C) : const Color(0xFF28543A)),
+                    onSelected: (_) {
+                      setState(() {
+                        _isVsAi = true;
+                        _p2Name = "Cricket AI";
+                      });
+                      if (_currentTurnPid == _p2Id) {
+                        _autoDraftForAi();
+                      }
+                    },
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: ChoiceChip(
+                    label: Center(
+                      child: Text("VS PERSON (PASS & PLAY)", style: GoogleFonts.inter(fontSize: 11.5, fontWeight: FontWeight.bold)),
+                    ),
+                    selected: !_isVsAi,
+                    selectedColor: const Color(0xFF3182CE),
+                    backgroundColor: const Color(0xFF0E1D15),
+                    labelStyle: TextStyle(color: !_isVsAi ? Colors.white : const Color(0xFFA9A396)),
+                    side: BorderSide(color: !_isVsAi ? const Color(0xFF3182CE) : const Color(0xFF28543A)),
+                    onSelected: (_) {
+                      setState(() {
+                        _isVsAi = false;
+                        _p2Name = "Player 2";
+                      });
+                    },
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+          ],
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -1347,14 +1445,22 @@ class _CricketDraftGamePageState extends ConsumerState<CricketDraftGamePage> {
                         crossAxisAlignment: CrossAxisAlignment.baseline,
                         textBaseline: TextBaseline.alphabetic,
                         children: [
-                          Text(
-                            "$currentRuns / $currentWickets",
-                            style: GoogleFonts.dmSerifDisplay(fontSize: 34, color: const Color(0xFFF1EBDD)),
+                          TweenAnimationBuilder<int>(
+                            tween: IntTween(begin: 0, end: currentRuns),
+                            duration: const Duration(milliseconds: 350),
+                            builder: (context, animRuns, _) => Text(
+                              "$animRuns / $currentWickets",
+                              style: GoogleFonts.fredoka(
+                                fontSize: 36,
+                                fontWeight: FontWeight.w700,
+                                color: const Color(0xFFFEF3C7),
+                              ),
+                            ),
                           ),
                           const SizedBox(width: 8),
                           Text(
                             "($oversStr / 5.0 Ov)",
-                            style: GoogleFonts.inter(fontSize: 14, color: const Color(0xFFA9A396)),
+                            style: GoogleFonts.fredoka(fontSize: 15, color: const Color(0xFFA7F3D0)),
                           ),
                         ],
                       ),
@@ -1539,7 +1645,22 @@ class _CricketDraftGamePageState extends ConsumerState<CricketDraftGamePage> {
           ),
         ),
 
-        const SizedBox(height: 18),
+        const SizedBox(height: 16),
+
+        if (striker != null)
+          HandClashArena(
+            batter: striker,
+            bowler: activeBowler,
+            battingTeamName: battingName,
+            bowlingTeamName: bowlingName,
+            lastBatterNumber: _lastBatterNumber,
+            lastBowlerNumber: _lastBowlerNumber,
+            lastWasWicket: _lastWasWicket,
+            ballSequence: _in1BallLog.length + _in2BallLog.length,
+            bowlerLockedMystery: !_isVsAi && _lockedBowlerNumber != null,
+          ),
+
+        const SizedBox(height: 16),
 
         // Controls
         if (_status == 'innings_break') ...[
@@ -1577,48 +1698,45 @@ class _CricketDraftGamePageState extends ConsumerState<CricketDraftGamePage> {
             ),
           ),
         ] else ...[
+          HandCricketNumberPad(
+            isVsAi: _isVsAi,
+            isHumanBatting: isInn1,
+            battingName: battingName,
+            bowlingName: bowlingName,
+            lockedBowlerNumber: _lockedBowlerNumber,
+            lastBatterNumber: _lastBatterNumber,
+            lastBowlerNumber: _lastBowlerNumber,
+            lastWasWicket: _lastWasWicket,
+            onAiTurnSubmit: _handleAiNumberTurn,
+            onLockBowlerNumber: _lockPassPlayBowlerNumber,
+            onPlayBatterNumber: _playPassPlayBatterNumber,
+          ),
+          const SizedBox(height: 12),
           Row(
             children: [
               Expanded(
-                flex: 3,
-                child: ElevatedButton.icon(
-                  onPressed: _bowlNextBall,
-                  icon: const Icon(Icons.sports_cricket, size: 18),
-                  label: const Text("BOWL NEXT BALL ⚡", style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFE5A93C),
-                    foregroundColor: const Color(0xFF0F1E16),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                flex: 2,
                 child: OutlinedButton.icon(
                   onPressed: _simulateRestOfOver,
                   icon: const Icon(Icons.fast_forward, size: 16),
-                  label: const Text("OVER ⏩", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                  label: const Text("QUICK SIM OVER (0–6)", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: const Color(0xFF81E6D9),
                     side: const BorderSide(color: Color(0xFF28543A)),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
-                flex: 2,
                 child: ElevatedButton.icon(
                   onPressed: _toggleAutoPlay,
                   icon: Icon(_isAutoPlaying ? Icons.pause : Icons.play_arrow, size: 16),
-                  label: Text(_isAutoPlaying ? "PAUSE" : "AUTO", style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                  label: Text(_isAutoPlaying ? "PAUSE AUTO" : "AUTO SIM (0–6)", style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: _isAutoPlaying ? const Color(0xFFE53E3E) : const Color(0xFF276749),
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
                 ),

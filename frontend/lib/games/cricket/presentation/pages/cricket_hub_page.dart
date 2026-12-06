@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -127,12 +128,12 @@ class _CricketHubPageState extends ConsumerState<CricketHubPage> {
                       _buildModeCard(
                         context,
                         title: "SUPER OVER DUEL",
-                        tagline: "6 Balls. 2 Batters. 1 Bowler. Pure Tactical Cricket.",
+                        tagline: "6 Balls. 2 Batters. 1 Bowler. 0–6 Number Clash.",
                         description:
-                            "Pick 2 batsmen and 1 bowler from our authentic cricket legend database. Bowl tactical deliveries (Yorker, Bouncer, Good Length, Slower) and counter with strategic shots (Defend, Normal, Attack, Loft) in a head-to-head 6-ball innings.",
+                            "Pick 2 batsmen and 1 bowler and battle AI or a friend in a 6-ball Super Over! On every ball, both sides pick 0–6: matching numbers mean OUT, otherwise the batter scores their number.",
                         icon: Icons.sports_cricket,
                         accentColor: const Color(0xFFE5A93C),
-                        chips: ["Tactical 1v1", "6 Legal Balls", "Local & Online"],
+                        chips: ["VS AI & 1v1", "0–6 Number Clash", "6 Legal Balls", "Local & Online"],
                         onPlayLocal: () => context.push('/games/cricket/super-over?mode=local'),
                         onPlayOnline: () => context.push('/games/cricket'),
                       ),
@@ -151,12 +152,12 @@ class _CricketHubPageState extends ConsumerState<CricketHubPage> {
                       _buildModeCard(
                         context,
                         title: "CRICKET DRAFT",
-                        tagline: "100-Credit Budget Draft & 5-Over Simulated Clash.",
+                        tagline: "Squad Draft & 5-Over 0–6 Number Clash.",
                         description:
-                            "Build your dream squad within a strict 100-credit budget cap. Draft 2 Batters, 1 All-Rounder, 1 Bowler, and 1 Wicket-Keeper in a strategic turn-based snake draft. Inspect detailed multi-format career stats (Test, ODI, T20I), review tactical ratings, and simulate a 5-over clash!",
+                            "Build your 5-player dream squad within the budget cap against AI or a friend, then battle in a 5-over 0–6 number clash where matching numbers are OUT and different numbers score runs!",
                         icon: Icons.groups_2_outlined,
                         accentColor: const Color(0xFFE056FD),
-                        chips: ["100 Credit Cap", "Role Constraints", "5-Over Match Sim", "Multi-Format Stats"],
+                        chips: ["VS AI & 1v1", "0–6 Number Clash", "5-Over Match", "Multi-Format Stats"],
                         onPlayLocal: () => context.push('/games/cricket/draft?mode=local'),
                         onPlayOnline: () => context.push('/games/cricket'),
                       ),
@@ -178,15 +179,15 @@ class _CricketHubPageState extends ConsumerState<CricketHubPage> {
                       return Column(
                         children: [
                           // Featured IPL Mini Auction Card
-                          modeCards[0],
+                          modeCards[0].animate().fadeIn(duration: 300.ms).slideY(begin: 0.08, end: 0),
                           const SizedBox(height: 16),
                           IntrinsicHeight(
                             child: Row(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                Expanded(child: modeCards[1]),
+                                Expanded(child: modeCards[1].animate().fadeIn(delay: 80.ms, duration: 300.ms).slideY(begin: 0.08, end: 0)),
                                 const SizedBox(width: 16),
-                                Expanded(child: modeCards[2]),
+                                Expanded(child: modeCards[2].animate().fadeIn(delay: 140.ms, duration: 300.ms).slideY(begin: 0.08, end: 0)),
                               ],
                             ),
                           ),
@@ -195,9 +196,9 @@ class _CricketHubPageState extends ConsumerState<CricketHubPage> {
                             child: Row(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                Expanded(child: modeCards[3]),
+                                Expanded(child: modeCards[3].animate().fadeIn(delay: 200.ms, duration: 300.ms).slideY(begin: 0.08, end: 0)),
                                 const SizedBox(width: 16),
-                                Expanded(child: modeCards[4]),
+                                Expanded(child: modeCards[4].animate().fadeIn(delay: 260.ms, duration: 300.ms).slideY(begin: 0.08, end: 0)),
                               ],
                             ),
                           ),

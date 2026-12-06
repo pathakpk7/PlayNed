@@ -155,3 +155,64 @@ def test_cricket_draft_engine():
     valid, err = engine.validate_move(state, "p1", move_expensive)
     assert not valid
     assert "budget" in err.lower()
+
+
+def test_super_over_0_to_6_hand_cricket_clash():
+    engine = SuperOverEngine()
+    state = engine.create_initial_state(["p1", "p2"], {"p1": "Alice", "p2": "Bob"})
+    state = engine.apply_move(state, "p1", {"action": "select_players", "batters": ["virat_kohli", "rohit_sharma"], "bowler": "jasprit_bumrah"})
+    state = engine.apply_move(state, "p2", {"action": "select_players", "batters": ["ab_de_villiers", "ms_dhoni"], "bowler": "wasim_akram"})
+
+    # Different numbers (batter=6, bowler=4) -> 6 runs, 0 wickets
+    state = engine.apply_move(state, "p2", {"action": "bowl_delivery", "number": 4})
+    masked_for_p1 = engine.filter_state_for_player(state, "p1")
+    assert masked_for_p1["bowler_locked"] is True
+    assert masked_for_p1["pending_bowler_number"] is None
+
+    state = engine.apply_move(state, "p1", {"action": "play_shot", "number": 6})
+    assert state["innings_1"]["total_runs"] == 6
+    assert state["innings_1"]["wickets"] == 0
+    assert state["innings_1"]["legal_balls"] == 1
+
+    # Same number 0 vs 0 -> OUT (wicket)
+    state = engine.apply_move(state, "p2", {"action": "bowl_delivery", "number": 0})
+    state = engine.apply_move(state, "p1", {"action": "play_shot", "number": 0})
+    assert state["innings_1"]["total_runs"] == 6
+    assert state["innings_1"]["wickets"] == 1
+
+    # Same number 5 vs 5 -> OUT (2nd wicket -> switches to innings 2)
+    state = engine.apply_move(state, "p2", {"action": "bowl_delivery", "number": 5})
+    state = engine.apply_move(state, "p1", {"action": "play_shot", "number": 5})
+    assert state["innings_1"]["wickets"] == 2
+    assert state["current_innings"] == 2
+    assert state["innings_2"]["target"] == 7
+
+    # Invalid number rejected
+    ok, _ = engine.validate_move(state, "p1", {"action": "bowl_delivery", "number": 7})
+    assert not ok
+
+
+def test_cricket_draft_0_to_6_live_clash():
+    from backend.app.games.cricket.modes.draft import CricketDraftEngine
+    engine = CricketDraftEngine()
+    state = engine.create_initial_state(["p1", "p2"], {"p1": "Alice", "p2": "Bob"})
+    state["status"] = "draft_complete"
+    state["drafted_players"] = {
+        "p1": ["virat_kohli", "rohit_sharma", "ms_dhoni", "ravindra_jadeja", "jasprit_bumrah"],
+        "p2": ["ab_de_villiers", "chris_gayle", "adam_gilchrist", "jacques_kallis", "wasim_akram"],
+    }
+
+    state = engine.apply_move(state, "p1", {"action": "start_live_match"})
+    assert state["status"] == "live_match"
+
+    # Different numbers: batter 5 vs bowler 2 -> 5 runs, not out
+    state = engine.apply_move(state, "p2", {"action": "bowl_number", "number": 2})
+    state = engine.apply_move(state, "p1", {"action": "bat_number", "number": 5})
+    assert state["live_match"]["innings_1"]["runs"] == 5
+    assert state["live_match"]["innings_1"]["wickets"] == 0
+
+    # Same number: batter 3 vs bowler 3 -> OUT!
+    state = engine.apply_move(state, "p2", {"action": "bowl_number", "number": 3})
+    state = engine.apply_move(state, "p1", {"action": "bat_number", "number": 3})
+    assert state["live_match"]["innings_1"]["runs"] == 5
+    assert state["live_match"]["innings_1"]["wickets"] == 1

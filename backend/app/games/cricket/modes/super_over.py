@@ -5,6 +5,7 @@ from backend.app.games.cricket.data.players import get_player_by_id, CricketPlay
 class SuperOverEngine:
     """Server-authoritative Super Over Duel match engine."""
 
+    VALID_NUMBERS = [0, 1, 2, 3, 4, 5, 6]
     DELIVERY_TYPES = ["GOOD_LENGTH", "YORKER", "BOUNCER", "FULL", "SLOWER"]
     SHOT_TYPES = ["DEFEND", "NORMAL", "ATTACK", "LOFT"]
 
@@ -54,13 +55,19 @@ class SuperOverEngine:
             },
 
             # Active Ball Inputs
-            "pending_bowler_action": None, # delivery type
-            "pending_batter_action": None, # shot type
+            "pending_bowler_action": None, # delivery type or NUM_X
+            "pending_batter_action": None, # shot type or NUM_X
+            "pending_bowler_number": None, # int 0..6
+            "pending_batter_number": None, # int 0..6
             "last_delivery_result": None,
             "winner_id": None,
             "winner_name": None,
             "last_action": f"Super Over Duel started! Both players select 2 batters and 1 bowler."
         }
+
+    @staticmethod
+    def _is_valid_number(val: Any) -> bool:
+        return isinstance(val, int) and not isinstance(val, bool) and 0 <= val <= 6
 
     def validate_move(self, state: Dict[str, Any], player_id: str, move: Dict[str, Any]) -> Tuple[bool, Optional[str]]:
         if state.get("status") == "match_finished":
@@ -99,9 +106,14 @@ class SuperOverEngine:
             if player_id != current_bowler:
                 return False, f"Only the bowling player ({state.get('player_names', {}).get(current_bowler)}) can bowl."
 
+            if "number" in move and move.get("number") is not None:
+                if not self._is_valid_number(move.get("number")):
+                    return False, "Bowler number must be an integer from 0 to 6."
+                return True, None
+
             delivery_type = move.get("delivery_type")
             if delivery_type not in self.DELIVERY_TYPES:
-                return False, f"Invalid delivery type '{delivery_type}'. Must be one of {self.DELIVERY_TYPES}."
+                return False, f"Invalid delivery type '{delivery_type}'. Provide 'number' (0-6) or one of {self.DELIVERY_TYPES}."
 
             return True, None
 
@@ -113,9 +125,14 @@ class SuperOverEngine:
             if player_id != current_batter:
                 return False, f"Only the batting player ({state.get('player_names', {}).get(current_batter)}) can play a shot."
 
+            if "number" in move and move.get("number") is not None:
+                if not self._is_valid_number(move.get("number")):
+                    return False, "Batter number must be an integer from 0 to 6."
+                return True, None
+
             shot_type = move.get("shot_type")
             if shot_type not in self.SHOT_TYPES:
-                return False, f"Invalid shot type '{shot_type}'. Must be one of {self.SHOT_TYPES}."
+                return False, f"Invalid shot type '{shot_type}'. Provide 'number' (0-6) or one of {self.SHOT_TYPES}."
 
             return True, None
 
@@ -154,20 +171,34 @@ class SuperOverEngine:
             return new_state
 
         elif action == "bowl_delivery":
-            new_state["pending_bowler_action"] = move.get("delivery_type")
-            new_state["last_action"] = f"{pname} selected delivery: {move.get('delivery_type')}."
+            if "number" in move and move.get("number") is not None:
+                num = int(move["number"])
+                new_state["pending_bowler_number"] = num
+                new_state["pending_bowler_action"] = f"NUM_{num}"
+                new_state["last_action"] = f"{pname} locked in their bowling number."
+            else:
+                new_state["pending_bowler_number"] = None
+                new_state["pending_bowler_action"] = move.get("delivery_type")
+                new_state["last_action"] = f"{pname} selected delivery: {move.get('delivery_type')}."
             
             # If both actions submitted, resolve delivery
-            if new_state.get("pending_batter_action"):
+            if new_state.get("pending_batter_action") or new_state.get("pending_batter_number") is not None:
                 return self._resolve_delivery(new_state)
             return new_state
 
         elif action == "play_shot":
-            new_state["pending_batter_action"] = move.get("shot_type")
-            new_state["last_action"] = f"{pname} selected shot: {move.get('shot_type')}."
+            if "number" in move and move.get("number") is not None:
+                num = int(move["number"])
+                new_state["pending_batter_number"] = num
+                new_state["pending_batter_action"] = f"NUM_{num}"
+                new_state["last_action"] = f"{pname} locked in their batting number."
+            else:
+                new_state["pending_batter_number"] = None
+                new_state["pending_batter_action"] = move.get("shot_type")
+                new_state["last_action"] = f"{pname} selected shot: {move.get('shot_type')}."
             
             # If both actions submitted, resolve delivery
-            if new_state.get("pending_bowler_action"):
+            if new_state.get("pending_bowler_action") or new_state.get("pending_bowler_number") is not None:
                 return self._resolve_delivery(new_state)
             return new_state
 
@@ -287,8 +318,24 @@ class SuperOverEngine:
 
         del_type = state["pending_bowler_action"]
         shot_type = state["pending_batter_action"]
+        bowl_num = state.get("pending_bowler_number")
+        bat_num = state.get("pending_batter_number")
 
-        res_label, runs, comm = self._calculate_outcome(batter, bowler, del_type, shot_type)
+        batter_name = batter.name if batter else "Batter"
+        bowler_name = bowler.name if bowler else "Bowler"
+
+        if bowl_num is not None and bat_num is not None:
+            if bat_num == bowl_num:
+                res_label = "WICKET"
+                runs = 0
+                comm = f"OUT! Both chose {bat_num}! {bowler_name} outsmarts {batter_name}!"
+            else:
+                res_label = str(bat_num)
+                runs = int(bat_num)
+                unit = "run" if runs == 1 else "runs"
+                comm = f"{batter_name} picked {bat_num} vs {bowler_name}'s {bowl_num} — {runs} {unit}!"
+        else:
+            res_label, runs, comm = self._calculate_outcome(batter, bowler, del_type, shot_type)
 
         is_wicket = (res_label == "WICKET")
         inn["legal_balls"] += 1
@@ -301,13 +348,16 @@ class SuperOverEngine:
         delivery_info = {
             "ball_number": inn["legal_balls"],
             "batter_id": active_batter_id,
-            "batter_name": batter.name if batter else "Batter",
+            "batter_name": batter_name,
             "bowler_id": bowler_id,
-            "bowler_name": bowler.name if bowler else "Bowler",
+            "bowler_name": bowler_name,
             "delivery_type": del_type,
             "shot_type": shot_type,
+            "bowler_number": bowl_num,
+            "batter_number": bat_num,
             "result": res_label,
             "runs": runs,
+            "is_wicket": is_wicket,
             "commentary": comm,
             "total_runs_after": inn["total_runs"],
             "wickets_after": inn["wickets"]
@@ -318,6 +368,8 @@ class SuperOverEngine:
         state["last_action"] = comm
         state["pending_bowler_action"] = None
         state["pending_batter_action"] = None
+        state["pending_bowler_number"] = None
+        state["pending_batter_number"] = None
 
         # Check Innings 1 Completion (6 balls or 2 wickets)
         if state["current_innings"] == 1:
@@ -375,13 +427,28 @@ class SuperOverEngine:
 
         return state
 
+    def filter_state_for_player(self, state: Dict[str, Any], player_id: Optional[str]) -> Dict[str, Any]:
+        filtered = dict(state)
+        bowler_locked = state.get("pending_bowler_action") is not None or state.get("pending_bowler_number") is not None
+        batter_locked = state.get("pending_batter_action") is not None or state.get("pending_batter_number") is not None
+        filtered["bowler_locked"] = bowler_locked
+        filtered["batter_locked"] = batter_locked
+
+        if player_id != state.get("bowling_player_id"):
+            filtered["pending_bowler_action"] = "LOCKED" if bowler_locked else None
+            filtered["pending_bowler_number"] = None
+        if player_id != state.get("batting_player_id"):
+            filtered["pending_batter_action"] = "LOCKED" if batter_locked else None
+            filtered["pending_batter_number"] = None
+        return filtered
+
     def get_available_moves(self, state: Dict[str, Any], player_id: str) -> List[Dict[str, Any]]:
         status = state.get("status")
         if status == "selection":
             return [{"action": "select_players", "batters": ["id1", "id2"], "bowler": "id3"}]
         elif status in ("innings_1", "innings_2"):
             if player_id == state.get("bowling_player_id"):
-                return [{"action": "bowl_delivery", "delivery_type": d} for d in self.DELIVERY_TYPES]
+                return [{"action": "bowl_delivery", "number": n} for n in self.VALID_NUMBERS]
             elif player_id == state.get("batting_player_id"):
-                return [{"action": "play_shot", "shot_type": s} for s in self.SHOT_TYPES]
+                return [{"action": "play_shot", "number": n} for n in self.VALID_NUMBERS]
         return []

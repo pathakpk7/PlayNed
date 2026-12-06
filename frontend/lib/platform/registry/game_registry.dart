@@ -143,7 +143,8 @@ class PlayNedGameRegistry {
       backgroundColor: Color(0xFF0C1914),
       icon: Icons.sports_cricket,
       rulesSummary: [
-        'Super Over Duel: Pick 2 batters and 1 bowler. Battle in a 6-ball innings. Batters choose shots (Defend, Normal, Attack, Loft) while bowlers pick deliveries (Yorker, Bouncer, Good Length, Full, Slower). Highest score wins.',
+        'Super Over Duel: Pick 2 batters and 1 bowler. Battle in a 6-ball innings vs AI or a friend. Both sides pick a number from 0 to 6—matching numbers mean OUT, otherwise the batter scores their number.',
+        'Cricket Draft: Snake-draft a 5-player squad and play a 5-over 0–6 number clash vs AI or a friend.',
         'Stat Clash: Draft a squad of 5 real cricket legends to get closest to the target statistic without busting!',
         'Cricket Challenge Hub: Test your knowledge in Who Am I?, Higher/Lower, Stat or Fiction, and Guess The Legend mini-games.',
       ],
@@ -200,9 +201,9 @@ class PlayNedGameRegistry {
     const GameMetadata(
       id: 'bingo',
       name: 'Bingo',
-      tagline: 'Mark your numbers. Complete the pattern. Call Bingo.',
+      tagline: 'Write 1–25 once. Take turns calling. Cross 5 in a row!',
       description:
-          'A timeless classic of number drawing and pattern completion. Play 1v1 local pass-and-play, challenge an AI bot across 3 difficulty tiers, or create online rooms with real-time ball calling and customizable win patterns!',
+          'Classic 1–25 paper-and-pencil Bingo on a 5x5 grid. Fill every number from 1 to 25 once with no repeats, take turns calling numbers from your grid, cross them off together, and shout Bingo when you complete 5 in a row!',
       category: 'Casual / Luck / Puzzle',
       minPlayers: 1,
       maxPlayers: 2,
@@ -214,11 +215,11 @@ class PlayNedGameRegistry {
       backgroundColor: Color(0xFF16140E),
       icon: Icons.grid_on,
       rulesSummary: [
-        'Standard 5x5 Bingo card with columns B (1-15), I (16-30), N (31-45), G (46-60), and O (61-75).',
-        'The center cell is FREE and starts permanently marked.',
-        'Numbers 1 to 75 are randomly drawn one-by-one without replacement.',
-        'Called numbers are automatically marked on your card.',
-        'Complete the active pattern (Classic line, Four Corners, X, or Blackout) to win!',
+        'Draw a 5x5 grid (5 rows by 5 columns).',
+        'Fill the grid with the numbers 1 to 25 in any order—each number appears only once with no repeats.',
+        'Players take turns calling out an uncrossed number (1–25) from their grid.',
+        'Everyone crosses out that called number on their own 5x5 grid.',
+        'Complete 5 crossed-out numbers in a row—horizontally, vertically, or diagonally—and shout Bingo!',
       ],
     ),
     const GameMetadata(

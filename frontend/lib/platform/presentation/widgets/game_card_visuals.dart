@@ -93,9 +93,11 @@ class _HangmanVisual extends StatelessWidget {
   Widget build(BuildContext context) {
     final letters = ['W', 'O', 'R', 'D', 'S'];
     return Center(
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
           // Minimal 2D Gallows Icon
           CustomPaint(
             size: const Size(40, 50),
@@ -133,6 +135,7 @@ class _HangmanVisual extends StatelessWidget {
             }),
           ),
         ],
+        ),
       ),
     );
   }
@@ -455,9 +458,11 @@ class _CricketVisual extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
           // Mini Cricket Pitch Strip
           Container(
             width: 110,
@@ -533,6 +538,7 @@ class _CricketVisual extends StatelessWidget {
             ),
           ),
         ],
+        ),
       ),
     );
   }
@@ -548,9 +554,11 @@ class _ReversiVisual extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
           // Mini 8x8 Emerald Board
           Container(
             width: 76,
@@ -660,6 +668,7 @@ class _ReversiVisual extends StatelessWidget {
             ],
           ),
         ],
+        ),
       ),
     );
   }
@@ -675,9 +684,11 @@ class _UltimateTicTacToeVisual extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
           // 3x3 Macro Board preview
           Container(
             width: 80,
@@ -788,6 +799,7 @@ class _UltimateTicTacToeVisual extends StatelessWidget {
             ],
           ),
         ],
+        ),
       ),
     );
   }
@@ -809,9 +821,11 @@ class _BingoVisual extends StatelessWidget {
         : {0, 6, 12, 18, 24};              // diagonal line normally
 
     return Center(
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
           // 5x5 Mini Bingo Grid
           Container(
             width: 76,
@@ -901,19 +915,19 @@ class _BingoVisual extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                       decoration: BoxDecoration(
                         color: accentColor,
                         borderRadius: BorderRadius.circular(2),
                       ),
                       child: Text(
-                        "G",
-                        style: GoogleFonts.outfit(fontSize: 9, fontWeight: FontWeight.w900, color: PlayNedTokens.textInverse),
+                        "1–25",
+                        style: GoogleFonts.outfit(fontSize: 8.5, fontWeight: FontWeight.w900, color: PlayNedTokens.textInverse),
                       ),
                     ),
                     const SizedBox(width: 4),
                     Text(
-                      isHovered ? "52" : "48",
+                      isHovered ? "#17" : "#12",
                       style: GoogleFonts.spaceMono(fontSize: 10, fontWeight: FontWeight.bold, color: PlayNedTokens.textPrimary),
                     ),
                   ],
@@ -921,10 +935,11 @@ class _BingoVisual extends StatelessWidget {
               ),
               const SizedBox(height: 5),
               Text("5x5 BINGO GRID", style: PlayNedTokens.metadata.copyWith(fontSize: 8, color: accentColor)),
-              Text("75 NUMBERS • CLASSIC", style: PlayNedTokens.metadata.copyWith(fontSize: 7.5, color: PlayNedTokens.textMuted)),
+              Text("1–25 NUMBERS • CLASSIC", style: PlayNedTokens.metadata.copyWith(fontSize: 7.5, color: PlayNedTokens.textMuted)),
             ],
           ),
         ],
+        ),
       ),
     );
   }
@@ -948,9 +963,11 @@ class _RajaMantriVisual extends StatelessWidget {
     ];
 
     return Center(
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
           Row(
             mainAxisSize: MainAxisSize.min,
             children: roles.map((r) {
@@ -1022,6 +1039,7 @@ class _RajaMantriVisual extends StatelessWidget {
             ],
           ),
         ],
+        ),
       ),
     );
   }
@@ -1039,8 +1057,11 @@ class _BluffVisual extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      child: Row(
-        children: [
+      alignment: Alignment.center,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          children: [
           // Stacked cards
           SizedBox(
             width: 72,
@@ -1164,6 +1185,7 @@ class _BluffVisual extends StatelessWidget {
             ],
           ),
         ],
+        ),
       ),
     );
   }
@@ -1179,9 +1201,11 @@ class _SpyfallVisual extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
           Container(
             width: 48,
             height: 58,
@@ -1270,6 +1294,7 @@ class _SpyfallVisual extends StatelessWidget {
             ],
           ),
         ],
+        ),
       ),
     );
   }
@@ -1392,9 +1417,11 @@ class _HigherOrLowerVisual extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
           // Base Card
           AnimatedContainer(
             duration: PlayNedTokens.animFast,
@@ -1486,6 +1513,7 @@ class _HigherOrLowerVisual extends StatelessWidget {
             ),
           ),
         ],
+        ),
       ),
     );
   }

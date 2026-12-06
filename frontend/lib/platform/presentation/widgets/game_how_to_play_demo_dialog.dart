@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:hangman_reimagined/platform/models/game_model.dart';
 import 'package:hangman_reimagined/platform/registry/game_registry.dart';
 import 'package:hangman_reimagined/platform/theme/playned_design_tokens.dart';
 
@@ -666,28 +665,29 @@ class _GameHowToPlayDemoDialogState extends State<GameHowToPlayDemoDialog> {
         return const GameDemoData(
           gameId: 'bingo',
           gameName: 'Bingo',
-          tagline: 'Mark your numbers, complete the pattern, and call Bingo!',
+          tagline: 'Write 1–25 once, take turns calling, cross 5 in a row, and shout Bingo!',
           accentColor: Color(0xFFF59E0B),
           steps: [
             GameDemoStep(
-              title: "The 5x5 Card",
-              description: "Each player receives a 5x5 Bingo grid with columns B (1-15), I (16-30), N (31-45), G (46-60), and O (61-75).",
+              title: "Draw & Fill Your 5x5 Grid (1–25)",
+              description: "Each player gets a 5x5 grid filled with every number from 1 to 25 once in any order—zero repeats!",
               icon: Icons.grid_view_rounded,
               bulletPoints: [
-                "The center square (N3) is a FREE space that starts permanently marked.",
-                "Numbers are drawn randomly from the hopper one by one.",
-                "Called numbers light up and get automatically marked on your card.",
+                "Tap squares to place 1 through 25 yourself, or hit Shuffle 1–25 for a random layout.",
+                "Every single number from 1 to 25 appears once so both players have the complete set.",
+                "Players take turns tapping any open number on their grid to call it out.",
+                "Everyone crosses out that called number on their own 5x5 grid.",
               ],
             ),
             GameDemoStep(
-              title: "Winning Patterns",
-              description: "Complete the designated winning pattern before your opponent to achieve BINGO!",
-              icon: Icons.pattern_rounded,
+              title: "Shout Bingo at 5 in a Row!",
+              description: "Complete 5 crossed-out numbers in a row before your opponent and tap SHOUT BINGO!",
+              icon: Icons.campaign_rounded,
               bulletPoints: [
-                "Classic Line: Any full horizontal row, vertical column, or diagonal.",
-                "Four Corners: Mark all 4 outer corner numbers.",
-                "X Pattern: Mark both full diagonal lines.",
-                "Blackout: Cover every single number on your entire card!",
+                "5 in a Row (Classic): Any full horizontal row, vertical column, or diagonal.",
+                "Four Corners: Cross out all 4 outer corner squares.",
+                "X Pattern: Cross out both full diagonal lines.",
+                "Blackout: Cross out every single number (1–25) on your grid!",
               ],
             ),
           ],
@@ -732,14 +732,13 @@ class _GameHowToPlayDemoDialogState extends State<GameHowToPlayDemoDialog> {
           accentColor: Color(0xFFE5A93C),
           steps: [
             GameDemoStep(
-              title: "Super Over Duel",
-              description: "A high-octane 6-ball innings duel between batter and bowler.",
+              title: "Super Over Duel & Cricket Draft (0–6 Clash)",
+              description: "Head-to-head hand-cricket clashes against AI or another player.",
               icon: Icons.sports_cricket,
               bulletPoints: [
-                "Pick 2 batsmen and 1 bowler to take into the clash.",
-                "Batter selects a shot: Defend, Normal, Attack, or Lofted.",
-                "Bowler selects a delivery: Yorker, Bouncer, Good Length, Full, or Slower.",
-                "Outcomes are determined by realistic tactical matchup probabilities!",
+                "On each ball, both the batter and bowler secretly pick a number from 0 to 6 (0, 1, 2, 3, 4, 5, or 6).",
+                "If both choose the SAME number, it is OUT (Wicket)!",
+                "Otherwise, the batter is safe, scores their chosen number, and the match goes on!",
               ],
             ),
             GameDemoStep(

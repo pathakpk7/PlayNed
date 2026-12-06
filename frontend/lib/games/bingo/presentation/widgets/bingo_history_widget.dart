@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:hangman_reimagined/platform/theme/playned_design_tokens.dart';
-import '../../services/bingo_engine.dart';
 
 class BingoHistoryWidget extends StatelessWidget {
   final List<int> drawnNumbers;
@@ -20,12 +19,18 @@ class BingoHistoryWidget extends StatelessWidget {
     final drawnSet = drawnNumbers.toSet();
 
     return Container(
-      constraints: const BoxConstraints(maxWidth: 420),
-      padding: const EdgeInsets.all(PlayNedTokens.space12),
+      constraints: const BoxConstraints(maxWidth: 440),
+      padding: const EdgeInsets.all(PlayNedTokens.space14),
       decoration: BoxDecoration(
         color: PlayNedTokens.surface,
-        borderRadius: BorderRadius.circular(PlayNedTokens.radiusMd),
-        border: Border.all(color: PlayNedTokens.border),
+        borderRadius: BorderRadius.circular(PlayNedTokens.radiusLg),
+        border: Border.all(color: PlayNedTokens.borderBright, width: 2),
+        boxShadow: const [
+          BoxShadow(
+            color: PlayNedTokens.cartoonOutline,
+            offset: Offset(0, 4),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -34,113 +39,88 @@ class BingoHistoryWidget extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'CALLED NUMBERS BOARD',
-                style: GoogleFonts.inter(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.8,
-                  color: PlayNedTokens.textSecondary,
+              Expanded(
+                child: Text(
+                  'CALLED NUMBERS (1–25)',
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.fredoka(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.6,
+                    color: PlayNedTokens.textPrimary,
+                  ),
                 ),
               ),
-              Text(
-                '${drawnNumbers.length}/75 CALLED',
-                style: GoogleFonts.spaceMono(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
-                  color: accentColor,
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+                decoration: BoxDecoration(
+                  color: PlayNedTokens.surfaceElevated,
+                  borderRadius: BorderRadius.circular(PlayNedTokens.radiusPill),
+                  border: Border.all(color: accentColor.withOpacity(0.4)),
+                ),
+                child: Text(
+                  '${drawnNumbers.length}/25 CALLED',
+                  style: GoogleFonts.fredoka(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: accentColor,
+                  ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
 
-          // 5 Column Rows: B, I, N, G, O
-          Column(
-            children: List.generate(5, (colIdx) {
-              final letter = BingoEngine.columnLetters[colIdx];
-              final range = BingoEngine.columnRanges[colIdx]!;
-              final minVal = range[0];
-              final maxVal = range[1];
-              final count = maxVal - minVal + 1;
+          // 5x5 Master Reference Board for Numbers 1..25
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 5,
+              crossAxisSpacing: 6,
+              mainAxisSpacing: 6,
+              childAspectRatio: 1.35,
+            ),
+            itemCount: 25,
+            itemBuilder: (context, idx) {
+              final numVal = idx + 1;
+              final isCalled = drawnSet.contains(numVal);
+              final isLatest = latestNumber == numVal;
 
-              return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 2.5),
-                child: Row(
-                  children: [
-                    // Letter tag
-                    Container(
-                      width: 22,
-                      height: 22,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: accentColor.withOpacity(0.15),
-                        borderRadius: BorderRadius.circular(4),
-                        border: Border.all(color: accentColor.withOpacity(0.4)),
-                      ),
-                      child: Text(
-                        letter,
-                        style: GoogleFonts.outfit(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w900,
-                          color: accentColor,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-
-                    // Numbers in this column
-                    Expanded(
-                      child: SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          children: List.generate(count, (offset) {
-                            final numVal = minVal + offset;
-                            final isCalled = drawnSet.contains(numVal);
-                            final isLatest = latestNumber == numVal;
-
-                            return Container(
-                              margin: const EdgeInsets.symmetric(horizontal: 1.5),
-                              width: 21,
-                              height: 21,
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                color: isLatest
-                                    ? accentColor
-                                    : (isCalled
-                                        ? accentColor.withOpacity(0.25)
-                                        : PlayNedTokens.surfaceElevated),
-                                borderRadius: BorderRadius.circular(3),
-                                border: Border.all(
-                                  color: isLatest
-                                      ? accentColor
-                                      : (isCalled
-                                          ? accentColor.withOpacity(0.6)
-                                          : PlayNedTokens.borderSubtle),
-                                  width: isLatest ? 1.5 : 1.0,
-                                ),
-                              ),
-                              child: Text(
-                                '$numVal',
-                                style: GoogleFonts.spaceMono(
-                                  fontSize: 9,
-                                  fontWeight: isCalled ? FontWeight.w800 : FontWeight.w500,
-                                  color: isLatest
-                                      ? PlayNedTokens.textInverse
-                                      : (isCalled
-                                          ? PlayNedTokens.textPrimary
-                                          : PlayNedTokens.textMuted.withOpacity(0.5)),
-                                ),
-                              ),
-                            );
-                          }),
-                        ),
-                      ),
-                    ),
-                  ],
+              return AnimatedContainer(
+                duration: PlayNedTokens.animMicro,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: isLatest
+                      ? accentColor
+                      : (isCalled
+                          ? accentColor.withOpacity(0.24)
+                          : PlayNedTokens.surfaceElevated),
+                  borderRadius: BorderRadius.circular(PlayNedTokens.radiusXs),
+                  border: Border.all(
+                    color: isLatest
+                        ? PlayNedTokens.cartoonOutline
+                        : (isCalled ? accentColor : PlayNedTokens.border),
+                    width: isLatest ? 2.0 : 1.4,
+                  ),
+                ),
+                child: Text(
+                  '$numVal',
+                  style: GoogleFonts.fredoka(
+                    fontSize: 13,
+                    fontWeight: isCalled ? FontWeight.w700 : FontWeight.w600,
+                    decoration: isCalled && !isLatest ? TextDecoration.lineThrough : null,
+                    decorationThickness: 2.2,
+                    color: isLatest
+                        ? PlayNedTokens.textInverse
+                        : (isCalled
+                            ? PlayNedTokens.textPrimary
+                            : PlayNedTokens.textMuted),
+                  ),
                 ),
               );
-            }),
+            },
           ),
         ],
       ),

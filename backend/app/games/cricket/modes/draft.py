@@ -59,10 +59,15 @@ class CricketDraftEngine:
             # Post Draft Analysis & Match Simulation
             "squad_ratings": {},
             "simulated_match": None,
+            "live_match": None,
             "winner_id": None,
             "winner_name": None,
             "last_action": f"{player_names.get(draft_order[0], 'Player 1')} is on the clock to draft their 1st player (Budget: 100)!"
         }
+
+    @staticmethod
+    def _is_valid_number(val: Any) -> bool:
+        return isinstance(val, int) and not isinstance(val, bool) and 0 <= val <= 6
 
     def validate_move(self, state: Dict[str, Any], player_id: str, move: Dict[str, Any]) -> Tuple[bool, Optional[str]]:
         if state.get("status") == "match_simulated":
@@ -104,6 +109,31 @@ class CricketDraftEngine:
         elif action == "simulate_match":
             if state.get("status") != "draft_complete":
                 return False, "Both squads must be fully drafted before simulating a clash."
+            return True, None
+
+        elif action == "start_live_match":
+            if state.get("status") != "draft_complete":
+                return False, "Both squads must be fully drafted before starting the live clash."
+            return True, None
+
+        elif action == "bowl_number":
+            if state.get("status") != "live_match":
+                return False, "Live draft clash is not active."
+            live = state.get("live_match") or {}
+            if player_id != live.get("bowling_player_id"):
+                return False, "Only the bowling player can submit a bowling number."
+            if not self._is_valid_number(move.get("number")):
+                return False, "Bowling number must be an integer from 0 to 6."
+            return True, None
+
+        elif action == "bat_number":
+            if state.get("status") != "live_match":
+                return False, "Live draft clash is not active."
+            live = state.get("live_match") or {}
+            if player_id != live.get("batting_player_id"):
+                return False, "Only the batting player can submit a batting number."
+            if not self._is_valid_number(move.get("number")):
+                return False, "Batting number must be an integer from 0 to 6."
             return True, None
 
         elif action == "calculate_ratings":
@@ -172,6 +202,37 @@ class CricketDraftEngine:
             new_state["winner_id"] = match["winner_id"]
             new_state["winner_name"] = match["winner_name"]
             new_state["last_action"] = match["summary"]
+            return new_state
+
+        elif action == "start_live_match":
+            p1, p2 = new_state["player_ids"]
+            new_state["status"] = "live_match"
+            new_state["live_match"] = {
+                "current_innings": 1,
+                "batting_player_id": p1,
+                "bowling_player_id": p2,
+                "innings_1": {"runs": 0, "wickets": 0, "balls": 0, "deliveries": []},
+                "innings_2": {"target": 0, "runs": 0, "wickets": 0, "balls": 0, "deliveries": []},
+                "pending_bowler_number": None,
+                "pending_batter_number": None,
+                "last_delivery": None,
+            }
+            new_state["last_action"] = f"Live 5-Over Clash started! {pnames.get(p1)} bats first vs {pnames.get(p2)}. Pick 0-6!"
+            return new_state
+
+        elif action in ("bowl_number", "bat_number"):
+            live = dict(new_state["live_match"])
+            num = int(move["number"])
+            if action == "bowl_number":
+                live["pending_bowler_number"] = num
+                new_state["last_action"] = f"{pnames.get(player_id)} locked in their bowling number."
+            else:
+                live["pending_batter_number"] = num
+                new_state["last_action"] = f"{pnames.get(player_id)} locked in their batting number."
+            new_state["live_match"] = live
+
+            if live["pending_bowler_number"] is not None and live["pending_batter_number"] is not None:
+                return self._resolve_live_ball(new_state)
             return new_state
 
         elif action == "calculate_ratings":
@@ -267,6 +328,101 @@ class CricketDraftEngine:
             "summary": summary
         }
 
+    def _resolve_live_ball(self, state: Dict[str, Any]) -> Dict[str, Any]:
+        live = dict(state["live_match"])
+        innings_num = live["current_innings"]
+        inn_key = f"innings_{innings_num}"
+        inn = dict(live[inn_key])
+
+        bat_pid = live["batting_player_id"]
+        bowl_pid = live["bowling_player_id"]
+        pnames = state["player_names"]
+
+        bat_num = int(live["pending_batter_number"])
+        bowl_num = int(live["pending_bowler_number"])
+        is_wicket = (bat_num == bowl_num)
+        runs = 0 if is_wicket else bat_num
+
+        inn["balls"] += 1
+        inn["runs"] += runs
+        if is_wicket:
+            inn["wickets"] += 1
+
+        if is_wicket:
+            comm = f"OUT! Both chose {bat_num}! {pnames.get(bowl_pid, 'Bowler')} takes a wicket!"
+        else:
+            unit = "run" if runs == 1 else "runs"
+            comm = f"{pnames.get(bat_pid, 'Batter')} chose {bat_num} vs {bowl_num} — {runs} {unit}!"
+
+        delivery = {
+            "ball_number": inn["balls"],
+            "batter_number": bat_num,
+            "bowler_number": bowl_num,
+            "runs": runs,
+            "is_wicket": is_wicket,
+            "result": "W" if is_wicket else str(runs),
+            "commentary": comm,
+        }
+        inn["deliveries"] = list(inn["deliveries"]) + [delivery]
+
+        live[inn_key] = inn
+        live["pending_bowler_number"] = None
+        live["pending_batter_number"] = None
+        live["last_delivery"] = delivery
+        state["live_match"] = live
+        state["last_action"] = comm
+
+        if innings_num == 1:
+            if inn["balls"] >= 30 or inn["wickets"] >= 5:
+                live["current_innings"] = 2
+                live["batting_player_id"] = bowl_pid
+                live["bowling_player_id"] = bat_pid
+                in2 = dict(live["innings_2"])
+                in2["target"] = inn["runs"] + 1
+                live["innings_2"] = in2
+                state["live_match"] = live
+                state["last_action"] = (
+                    f"Innings 1 Complete! {pnames.get(bat_pid)} scored {inn['runs']}/{inn['wickets']}. "
+                    f"Target for {pnames.get(bowl_pid)} is {in2['target']}!"
+                )
+            return state
+
+        target = inn["target"]
+        in1_runs = live["innings_1"]["runs"]
+        if inn["runs"] >= target:
+            state["status"] = "match_simulated"
+            state["winner_id"] = bat_pid
+            state["winner_name"] = pnames.get(bat_pid, "Player 2")
+            state["last_action"] = f"{state['winner_name']} won by {5 - inn['wickets']} wickets!"
+        elif inn["balls"] >= 30 or inn["wickets"] >= 5:
+            state["status"] = "match_simulated"
+            if inn["runs"] == in1_runs:
+                state["winner_id"] = None
+                state["winner_name"] = "Draw"
+                state["last_action"] = f"Match TIED! Both squads scored {in1_runs} runs!"
+            else:
+                state["winner_id"] = bowl_pid
+                state["winner_name"] = pnames.get(bowl_pid, "Player 1")
+                state["last_action"] = f"{state['winner_name']} won by {in1_runs - inn['runs']} runs!"
+
+        return state
+
+    def filter_state_for_player(self, state: Dict[str, Any], player_id: Optional[str]) -> Dict[str, Any]:
+        filtered = dict(state)
+        live = state.get("live_match")
+        if isinstance(live, dict):
+            masked_live = dict(live)
+            bowl_locked = live.get("pending_bowler_number") is not None
+            bat_locked = live.get("pending_batter_number") is not None
+            masked_live["bowler_locked"] = bowl_locked
+            masked_live["batter_locked"] = bat_locked
+            if player_id != live.get("bowling_player_id"):
+                masked_live["pending_bowler_number"] = None
+            if player_id != live.get("batting_player_id"):
+                masked_live["pending_batter_number"] = None
+            filtered["live_match"] = masked_live
+        return filtered
+
     def _simulate_innings(self, batting_team: List[CricketPlayer], bowling_team: List[CricketPlayer], target: Optional[int]) -> Tuple[int, int, int, List[str]]:
         runs = 0
         wickets = 0
@@ -276,6 +432,8 @@ class CricketDraftEngine:
         batters = [p for p in batting_team if p.role in ("Batter", "Wicket-Keeper", "All-Rounder")]
         bowlers = [p for p in bowling_team if p.role in ("Bowler", "All-Rounder")]
 
+        if not batters:
+            batters = batting_team
         if not bowlers:
             bowlers = bowling_team
 
@@ -284,30 +442,23 @@ class CricketDraftEngine:
         for ball in range(1, 31): # 5 overs (30 balls)
             balls += 1
             batter = batters[current_batter_idx % len(batters)]
-            bowler = bowlers[(ball // 6) % len(bowlers)]
+            bowler = bowlers[((ball - 1) // 6) % len(bowlers)]
 
-            # Simulation resolution
-            bat_power = batter.batting_rating
-            bowl_power = bowler.bowling_rating
+            bat_num = random.randint(0, 6)
+            bowl_num = random.randint(0, 6)
 
-            chance = random.randint(1, 100) + (bat_power - bowl_power) // 3
-
-            if chance < 12:
+            if bat_num == bowl_num:
                 wickets += 1
-                highlights.append(f"Over {ball // 6}.{ball % 6}: WICKET! {bowler.name} dismisses {batter.name}!")
+                highlights.append(f"Over {(ball - 1) // 6}.{(ball - 1) % 6 + 1}: WICKET! Both chose {bat_num} — {bowler.name} dismisses {batter.name}!")
                 current_batter_idx += 1
                 if wickets >= 5:
                     break
-            elif chance > 88:
-                runs += 6
-                highlights.append(f"Over {ball // 6}.{ball % 6}: SIX! {batter.name} launches {bowler.name} over long-on for maximum!")
-            elif chance > 70:
-                runs += 4
-                highlights.append(f"Over {ball // 6}.{ball % 6}: FOUR! {batter.name} crunches a boundary off {bowler.name}.")
-            elif chance > 40:
-                runs += random.choice([1, 2])
             else:
-                runs += 0 # Dot ball
+                runs += bat_num
+                if bat_num == 6:
+                    highlights.append(f"Over {(ball - 1) // 6}.{(ball - 1) % 6 + 1}: SIX! {batter.name} (6) beats {bowler.name} ({bowl_num})!")
+                elif bat_num == 4:
+                    highlights.append(f"Over {(ball - 1) // 6}.{(ball - 1) % 6 + 1}: FOUR! {batter.name} (4) beats {bowler.name} ({bowl_num})!")
 
             if target and runs >= target:
                 break
@@ -319,5 +470,11 @@ class CricketDraftEngine:
         if status == "drafting" and state.get("current_turn_player_id") == player_id:
             return [{"action": "draft_player", "player_id": "id"}]
         elif status == "draft_complete":
-            return [{"action": "simulate_match"}, {"action": "calculate_ratings"}]
+            return [{"action": "start_live_match"}, {"action": "simulate_match"}, {"action": "calculate_ratings"}]
+        elif status == "live_match":
+            live = state.get("live_match") or {}
+            if player_id == live.get("bowling_player_id"):
+                return [{"action": "bowl_number", "number": n} for n in range(7)]
+            if player_id == live.get("batting_player_id"):
+                return [{"action": "bat_number", "number": n} for n in range(7)]
         return []

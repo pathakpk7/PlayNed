@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -11,7 +11,10 @@ import '../../../../platform/services/platform_api_service.dart';
 import '../../../../platform/presentation/widgets/game_how_to_play_demo_dialog.dart';
 import '../../data/cricket_dataset.dart';
 import '../../domain/models/cricket_models.dart';
+import '../../domain/services/hand_cricket_clash.dart';
 import '../widgets/chit_bowl_widget.dart';
+import '../widgets/hand_clash_arena.dart';
+import '../widgets/hand_cricket_number_pad.dart';
 
 class SuperOverGamePage extends ConsumerStatefulWidget {
   final String mode; // 'local' or 'online'
@@ -33,16 +36,17 @@ class _SuperOverGamePageState extends ConsumerState<SuperOverGamePage> {
   // Local state or Synced state
   String _status = 'selection'; // selection, innings_1, innings_2, finished
   int _currentInnings = 1;
+  bool _isVsAi = true;
   String _p1Id = 'p1';
   String _p2Id = 'p2';
   String _p1Name = 'Player 1';
-  String _p2Name = 'Player 2';
+  String _p2Name = 'Cricket AI';
 
   // Selection
   final Map<String, List<String>> _selectedBatters = {'p1': [], 'p2': []};
   final Map<String, String?> _selectedBowlers = {'p1': null, 'p2': null};
-  final Map<String, bool> _battersExpanded = {'p1': true, 'p2': true};
-  final Map<String, bool> _bowlersExpanded = {'p1': true, 'p2': true};
+  final Map<String, bool> _battersExpanded = {'p1': true, 'p2': false};
+  final Map<String, bool> _bowlersExpanded = {'p1': true, 'p2': false};
   String _searchQuery = '';
   String _batterFilter = 'All';
   String _bowlerFilter = 'All';
@@ -69,11 +73,13 @@ class _SuperOverGamePageState extends ConsumerState<SuperOverGamePage> {
   int _innings2BatterIdx = 0;
   int _target = 0;
 
-  // Active Ball
-  String? _selectedDeliveryType;
-  String? _selectedShotType;
+  // Active Ball (0-6 Number Clash)
+  int? _lockedBowlerNumber;
+  bool _onlineBowlerLocked = false;
+  bool _onlineBatterLocked = false;
+  String _onlineBattingPid = 'p1';
   DeliveryRecord? _lastDelivery;
-  String _lastCommentary = "Super Over ready to begin!";
+  String _lastCommentary = "Super Over ready to begin! Pick 0–6 — matching numbers = OUT!";
   String? _winnerId;
   String? _winnerName;
   bool _isTie = false;
@@ -88,10 +94,25 @@ class _SuperOverGamePageState extends ConsumerState<SuperOverGamePage> {
     final auth = ref.read(authProvider);
     if (widget.mode == 'local') {
       _p1Name = auth.username ?? "Player 1";
-      _p2Name = "Player 2";
+      _isVsAi = true;
+      _p2Name = "Cricket AI";
+      _autoFillAiTeam();
     } else {
+      _isVsAi = false;
+      _p2Name = "Player 2";
       _initOnline();
     }
+  }
+
+  void _autoFillAiTeam() {
+    final batters = List<CricketPlayer>.from(CricketDataset.getBatters())..shuffle();
+    final bowlers = List<CricketPlayer>.from(CricketDataset.getBowlers())..shuffle();
+    _selectedBatters['p2'] = batters.take(2).map((p) => p.id).toList();
+    final chosenBowler = bowlers.firstWhere(
+      (b) => !_selectedBatters['p2']!.contains(b.id),
+      orElse: () => bowlers.first,
+    );
+    _selectedBowlers['p2'] = chosenBowler.id;
   }
 
   @override
@@ -144,11 +165,16 @@ class _SuperOverGamePageState extends ConsumerState<SuperOverGamePage> {
 
   void _applyRemoteState(Map<String, dynamic> s) {
     setState(() {
-      _status = s['status'] ?? _status;
+      final rawStatus = s['status'] ?? _status;
+      _status = rawStatus == 'match_finished' ? 'finished' : rawStatus;
       _currentInnings = s['current_innings'] ?? _currentInnings;
       final pids = s['player_ids'] as List<dynamic>? ?? ['p1', 'p2'];
       _p1Id = pids.isNotEmpty ? pids[0].toString() : 'p1';
       _p2Id = pids.length > 1 ? pids[1].toString() : 'p2';
+
+      _onlineBattingPid = s['batting_player_id']?.toString() ?? (_currentInnings == 1 ? _p1Id : _p2Id);
+      _onlineBowlerLocked = s['bowler_locked'] == true;
+      _onlineBatterLocked = s['batter_locked'] == true;
 
       final pnames = s['player_names'] as Map<String, dynamic>? ?? {};
       _p1Name = pnames[_p1Id]?.toString() ?? _p1Name;
@@ -198,25 +224,81 @@ class _SuperOverGamePageState extends ConsumerState<SuperOverGamePage> {
     });
   }
 
-  // Local Simulation Logic
+  // Local & AI 0-6 Hand-Cricket Logic
   void _submitLocalSelection(String pid, List<String> batters, String bowler) {
     setState(() {
       _selectedBatters[pid] = batters;
       _selectedBowlers[pid] = bowler;
+
+      if (_isVsAi && (_selectedBatters['p2']!.length < 2 || _selectedBowlers['p2'] == null)) {
+        _autoFillAiTeam();
+      }
 
       if (_selectedBatters['p1']!.length == 2 &&
           _selectedBowlers['p1'] != null &&
           _selectedBatters['p2']!.length == 2 &&
           _selectedBowlers['p2'] != null) {
         _status = 'innings_1';
-        _lastCommentary = "Innings 1: ${_p1Name} to Bat, ${_p2Name} to Bowl!";
+        _lockedBowlerNumber = null;
+        _lastCommentary = "Innings 1: $_p1Name to Bat, $_p2Name to Bowl! Pick 0–6 — matching numbers = OUT!";
       }
     });
   }
 
-  void _submitLocalBall() {
-    if (_selectedDeliveryType == null || _selectedShotType == null) return;
+  void _handleAiNumberTurn(int humanNumber) {
+    final isHumanBatting = (_currentInnings == 1);
+    final aiNumber = HandCricketClash.pickAiNumber();
+    _submitNumberClashBall(
+      batterNumber: isHumanBatting ? humanNumber : aiNumber,
+      bowlerNumber: isHumanBatting ? aiNumber : humanNumber,
+    );
+  }
 
+  void _lockPassPlayBowlerNumber(int bowlerNumber) {
+    setState(() {
+      _lockedBowlerNumber = bowlerNumber;
+      final bowlingName = _currentInnings == 1 ? _p2Name : _p1Name;
+      final battingName = _currentInnings == 1 ? _p1Name : _p2Name;
+      _lastCommentary = "$bowlingName locked in their secret number! Pass to $battingName to pick 0–6.";
+    });
+  }
+
+  void _playPassPlayBatterNumber(int batterNumber) {
+    final bowlerNumber = _lockedBowlerNumber;
+    if (bowlerNumber == null) return;
+    _submitNumberClashBall(
+      batterNumber: batterNumber,
+      bowlerNumber: bowlerNumber,
+    );
+  }
+
+  Future<void> _submitOnlineNumber(int number) async {
+    if (widget.roomCode == null) return;
+    final myPid = widget.localPlayerId ?? _p1Id;
+    final isHumanBatting = (myPid == _onlineBattingPid);
+    final api = ref.read(platformApiServiceProvider);
+    try {
+      final room = await api.submitMove(
+        roomCode: widget.roomCode!,
+        playerId: myPid,
+        move: {
+          'action': isHumanBatting ? 'play_shot' : 'bowl_delivery',
+          'number': number,
+        },
+      );
+      if (room.matchState != null && mounted) {
+        _applyRemoteState(room.matchState!);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text("Move failed: $e")),
+        );
+      }
+    }
+  }
+
+  void _submitNumberClashBall({required int batterNumber, required int bowlerNumber}) {
     final isInn1 = (_currentInnings == 1);
     final battingPid = isInn1 ? _p1Id : _p2Id;
     final bowlingPid = isInn1 ? _p2Id : _p1Id;
@@ -225,23 +307,34 @@ class _SuperOverGamePageState extends ConsumerState<SuperOverGamePage> {
     final bowlerId = _selectedBowlers[bowlingPid]!;
     final batterId = battingTeam[isInn1 ? _innings1BatterIdx : _innings2BatterIdx];
 
-    final batter = CricketDataset.getPlayerById(batterId);
-    final bowler = CricketDataset.getPlayerById(bowlerId);
+    final batter = CricketDataset.getPlayerById(batterId)!;
+    final bowler = CricketDataset.getPlayerById(bowlerId)!;
 
-    // Resolve delivery
-    final result = _resolveBall(
+    final clash = HandCricketClash.resolve(
+      batterNumber: batterNumber,
+      bowlerNumber: bowlerNumber,
+      batterName: batter.name,
+      bowlerName: bowler.name,
+    );
+
+    final result = DeliveryRecord(
       ballNumber: (isInn1 ? _innings1Balls : _innings2Balls) + 1,
-      batter: batter!,
-      bowler: bowler!,
-      deliveryType: _selectedDeliveryType!,
-      shotType: _selectedShotType!,
+      bowlerId: bowler.id,
+      batterId: batter.id,
+      deliveryType: 'NUM_$bowlerNumber',
+      shotType: 'NUM_$batterNumber',
+      bowlerNumber: bowlerNumber,
+      batterNumber: batterNumber,
+      runs: clash.runs,
+      isWicket: clash.isWicket,
+      outcome: clash.isWicket ? 'W' : '${clash.runs}',
+      commentary: clash.commentary,
     );
 
     setState(() {
       _lastDelivery = result;
       _lastCommentary = result.commentary;
-      _selectedDeliveryType = null;
-      _selectedShotType = null;
+      _lockedBowlerNumber = null;
 
       if (isInn1) {
         _innings1Deliveries.add(result);
@@ -255,11 +348,10 @@ class _SuperOverGamePageState extends ConsumerState<SuperOverGamePage> {
         }
 
         if (_innings1Balls >= 6 || _innings1Wickets >= 2) {
-          // Switch to Innings 2
           _currentInnings = 2;
           _status = 'innings_2';
           _target = _innings1Runs + 1;
-          _lastCommentary = "Innings 1 Complete! ${_p1Name} scored $_innings1Runs/$_innings1Wickets. Target for ${_p2Name} is $_target runs.";
+          _lastCommentary = "${result.commentary} Innings 1 Complete! $_p1Name scored $_innings1Runs/$_innings1Wickets. Target for $_p2Name is $_target runs.";
         }
       } else {
         _innings2Deliveries.add(result);
@@ -272,23 +364,22 @@ class _SuperOverGamePageState extends ConsumerState<SuperOverGamePage> {
           }
         }
 
-        // Check Innings 2 end
         if (_innings2Runs >= _target) {
           _status = 'finished';
           _winnerId = _p2Id;
           _winnerName = _p2Name;
-          _lastCommentary = "$_p2Name chases down the target to WIN the Super Over!";
+          _lastCommentary = "${result.commentary} $_p2Name chases down the target to WIN!";
           _recordMatchStats();
         } else if (_innings2Balls >= 6 || _innings2Wickets >= 2) {
           _status = 'finished';
           if (_innings2Runs == _innings1Runs) {
             _isTie = true;
             _winnerName = "Draw";
-            _lastCommentary = "MATCH TIED! Scores level at $_innings1Runs each!";
+            _lastCommentary = "${result.commentary} MATCH TIED at $_innings1Runs each!";
           } else {
             _winnerId = _p1Id;
             _winnerName = _p1Name;
-            _lastCommentary = "$_p1Name successfully defends their total to WIN the Super Over!";
+            _lastCommentary = "${result.commentary} $_p1Name defends their total to WIN!";
           }
           _recordMatchStats();
         }
@@ -340,204 +431,6 @@ class _SuperOverGamePageState extends ConsumerState<SuperOverGamePage> {
     } catch (_) {}
   }
 
-  DeliveryRecord _resolveBall({
-    required int ballNumber,
-    required CricketPlayer batter,
-    required CricketPlayer bowler,
-    required String deliveryType,
-    required String shotType,
-  }) {
-    // Realistic probabilistic match engine
-    // Base outcome probabilities for T20 Super Over: 0, 1, 2, 4, 6, Wicket
-    final probs = <dynamic, double>{
-      0: 18.0,
-      1: 28.0,
-      2: 16.0,
-      4: 18.0,
-      6: 12.0,
-      'W': 8.0,
-    };
-
-    // Tactical Matchup Adjustments
-    if (deliveryType == 'YORKER') {
-      if (shotType == 'LOFT') {
-        probs['W'] = (probs['W'] ?? 0) + 30.0;
-        probs[0] = (probs[0] ?? 0) + 20.0;
-        probs[4] = (probs[4] ?? 0) + 5.0;
-        probs[6] = (probs[6] ?? 0) - 8.0;
-      } else if (shotType == 'DEFEND') {
-        probs[0] = (probs[0] ?? 0) + 40.0;
-        probs[1] = (probs[1] ?? 0) + 30.0;
-        probs['W'] = (probs['W'] ?? 0) - 4.0;
-      } else if (shotType == 'ATTACK') {
-        probs[4] = (probs[4] ?? 0) + 15.0;
-        probs[1] = (probs[1] ?? 0) + 25.0;
-        probs['W'] = (probs['W'] ?? 0) + 10.0;
-      } else {
-        // NORMAL
-        probs[1] = (probs[1] ?? 0) + 35.0;
-        probs[2] = (probs[2] ?? 0) + 15.0;
-      }
-    } else if (deliveryType == 'BOUNCER') {
-      if (shotType == 'ATTACK' || shotType == 'LOFT') {
-        probs[6] = (probs[6] ?? 0) + 28.0;
-        probs[4] = (probs[4] ?? 0) + 22.0;
-        probs['W'] = (probs['W'] ?? 0) + 14.0;
-        probs[0] = (probs[0] ?? 0) - 8.0;
-      } else if (shotType == 'DEFEND') {
-        probs[0] = (probs[0] ?? 0) + 50.0;
-        probs[1] = (probs[1] ?? 0) + 15.0;
-        probs['W'] = (probs['W'] ?? 0) - 5.0;
-      } else {
-        probs[1] = (probs[1] ?? 0) + 25.0;
-        probs[0] = (probs[0] ?? 0) + 20.0;
-      }
-    } else if (deliveryType == 'SLOWER') {
-      if (shotType == 'LOFT') {
-        probs[6] = (probs[6] ?? 0) + 24.0;
-        probs['W'] = (probs['W'] ?? 0) + 22.0;
-        probs[4] = (probs[4] ?? 0) + 15.0;
-      } else if (shotType == 'ATTACK') {
-        probs[4] = (probs[4] ?? 0) + 25.0;
-        probs[2] = (probs[2] ?? 0) + 18.0;
-        probs[1] = (probs[1] ?? 0) + 20.0;
-      } else {
-        probs[1] = (probs[1] ?? 0) + 35.0;
-        probs[2] = (probs[2] ?? 0) + 15.0;
-      }
-    } else if (deliveryType == 'FULL') {
-      if (shotType == 'ATTACK' || shotType == 'LOFT') {
-        probs[4] = (probs[4] ?? 0) + 32.0;
-        probs[6] = (probs[6] ?? 0) + 25.0;
-        probs[1] = (probs[1] ?? 0) + 15.0;
-        probs['W'] = (probs['W'] ?? 0) - 2.0;
-      } else {
-        probs[1] = (probs[1] ?? 0) + 30.0;
-        probs[4] = (probs[4] ?? 0) + 20.0;
-      }
-    } else {
-      // GOOD_LENGTH
-      if (shotType == 'DEFEND') {
-        probs[0] = (probs[0] ?? 0) + 45.0;
-        probs[1] = (probs[1] ?? 0) + 25.0;
-        probs['W'] = (probs['W'] ?? 0) - 4.0;
-      } else if (shotType == 'ATTACK') {
-        probs[4] = (probs[4] ?? 0) + 25.0;
-        probs[6] = (probs[6] ?? 0) + 15.0;
-        probs['W'] = (probs['W'] ?? 0) + 10.0;
-      } else if (shotType == 'LOFT') {
-        probs[6] = (probs[6] ?? 0) + 22.0;
-        probs[4] = (probs[4] ?? 0) + 18.0;
-        probs['W'] = (probs['W'] ?? 0) + 16.0;
-      } else {
-        probs[1] = (probs[1] ?? 0) + 35.0;
-        probs[2] = (probs[2] ?? 0) + 20.0;
-        probs[4] = (probs[4] ?? 0) + 12.0;
-      }
-    }
-
-    // Player skill rating bonus
-    final batPower = (batter.battingRating + batter.timing + batter.power) / 3.0;
-    final bwlPower = (bowler.bowlingRating + bowler.accuracy + bowler.pace) / 3.0;
-    final advantage = (batPower - bwlPower);
-
-    if (advantage > 0) {
-      probs[4] = (probs[4] ?? 0) + (advantage * 0.4);
-      probs[6] = (probs[6] ?? 0) + (advantage * 0.3);
-      probs['W'] = (probs['W'] ?? 0) - (advantage * 0.2);
-    } else {
-      probs['W'] = (probs['W'] ?? 0) + (advantage.abs() * 0.4);
-      probs[0] = (probs[0] ?? 0) + (advantage.abs() * 0.3);
-      probs[6] = (probs[6] ?? 0) - (advantage.abs() * 0.2);
-    }
-
-    // Clean and clamp probabilities
-    final cleanProbs = <dynamic, double>{};
-    for (final entry in probs.entries) {
-      cleanProbs[entry.key] = entry.value.clamp(2.0, 150.0);
-    }
-
-    final totalWeight = cleanProbs.values.fold(0.0, (sum, w) => sum + w);
-    final roll = Random().nextDouble() * totalWeight;
-
-    dynamic selectedOutcome = 0;
-    double cumulative = 0.0;
-    for (final entry in cleanProbs.entries) {
-      cumulative += entry.value;
-      if (roll <= cumulative) {
-        selectedOutcome = entry.key;
-        break;
-      }
-    }
-
-    int runs = 0;
-    bool isWicket = false;
-    String outcome = '0';
-    String comm = '';
-
-    if (selectedOutcome == 'W') {
-      isWicket = true;
-      outcome = 'W';
-      final wktComms = [
-        "OUT! ${bowler.name} strikes! Stunning delivery deceives ${batter.name} completely!",
-        "WICKET! In the air and caught! What a sensational breakthrough for ${bowler.name}!",
-        "BOWLED'EM! Timber rattled! ${bowler.name} crashes through the defenses of ${batter.name}!",
-        "OUT! Edged and safely taken! Clinical bowling by ${bowler.name}!",
-      ];
-      comm = wktComms[Random().nextInt(wktComms.length)];
-    } else {
-      runs = selectedOutcome as int;
-      outcome = runs.toString();
-      if (runs == 6) {
-        final sixComms = [
-          "MAXIMUM! ${batter.name} launches it high and handsome into the top tier for SIX!",
-          "SIX RUNS! Monstrous hit from ${batter.name}! Dispatched miles over long-on!",
-          "SWEET AS A NUT! ${batter.name} clears the boundary ropes with tremendous authority!",
-        ];
-        comm = sixComms[Random().nextInt(sixComms.length)];
-      } else if (runs == 4) {
-        final fourComms = [
-          "FOUR! Sublime timing from ${batter.name}! Races across the turf to the cover boundary!",
-          "CRACKING SHOT! ${batter.name} finds the gap through extra cover for a blazing FOUR!",
-          "BOUNDARY! Pierces the infield with precision! Four valuable runs for ${batter.name}!",
-        ];
-        comm = fourComms[Random().nextInt(fourComms.length)];
-      } else if (runs == 2) {
-        final twoComms = [
-          "Pushed into the deep midwicket pocket. Superb running between the wickets for a brace!",
-          "Tucked away neatly behind square, they hustle back hard for an easy 2 runs.",
-        ];
-        comm = twoComms[Random().nextInt(twoComms.length)];
-      } else if (runs == 1) {
-        final oneComms = [
-          "Worked away into the leg-side for a sharp, sensible single.",
-          "Dug out to long-off, rotates the strike cleanly for 1 run.",
-          "Controlled tap to backward point, quick scamper through for a single.",
-        ];
-        comm = oneComms[Random().nextInt(oneComms.length)];
-      } else {
-        final dotComms = [
-          "Dot ball! Superb line and length from ${bowler.name}, beaten outside off!",
-          "No run! Solid defensive block right back down the pitch.",
-          "Swing and a miss! Beaten by the movement, dot ball recorded.",
-        ];
-        comm = dotComms[Random().nextInt(dotComms.length)];
-      }
-    }
-
-    return DeliveryRecord(
-      ballNumber: ballNumber,
-      bowlerId: bowler.id,
-      batterId: batter.id,
-      deliveryType: deliveryType,
-      shotType: shotType,
-      runs: runs,
-      isWicket: isWicket,
-      outcome: outcome,
-      commentary: comm,
-    );
-  }
-
   void _resetMatch() {
     setState(() {
       _statsRecorded = false;
@@ -558,10 +451,12 @@ class _SuperOverGamePageState extends ConsumerState<SuperOverGamePage> {
       _innings2Deliveries = [];
       _innings2BatterIdx = 0;
       _target = 0;
-      _selectedDeliveryType = null;
-      _selectedShotType = null;
+      _lockedBowlerNumber = null;
       _lastDelivery = null;
-      _lastCommentary = "Super Over ready to begin!";
+      _lastCommentary = "Super Over ready to begin! Pick 0–6 — matching numbers = OUT!";
+      if (_isVsAi) {
+        _autoFillAiTeam();
+      }
       _winnerId = null;
       _winnerName = null;
       _isTie = false;
@@ -608,6 +503,59 @@ class _SuperOverGamePageState extends ConsumerState<SuperOverGamePage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Opponent Mode Toggle (VS AI vs VS Person)
+          if (widget.mode == 'local') ...[
+            Row(
+              children: [
+                Expanded(
+                  child: ChoiceChip(
+                    label: Center(
+                      child: Text("VS CRICKET AI (SOLO)", style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold)),
+                    ),
+                    selected: _isVsAi,
+                    selectedColor: const Color(0xFFE5A93C),
+                    backgroundColor: const Color(0xFF13241B),
+                    labelStyle: TextStyle(color: _isVsAi ? const Color(0xFF0F1E16) : const Color(0xFFA9A396)),
+                    side: BorderSide(color: _isVsAi ? const Color(0xFFE5A93C) : const Color(0xFF28543A)),
+                    onSelected: (_) {
+                      setState(() {
+                        _isVsAi = true;
+                        _p2Name = "Cricket AI";
+                        _autoFillAiTeam();
+                        _battersExpanded['p2'] = false;
+                        _bowlersExpanded['p2'] = false;
+                      });
+                    },
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: ChoiceChip(
+                    label: Center(
+                      child: Text("VS PERSON (PASS & PLAY)", style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold)),
+                    ),
+                    selected: !_isVsAi,
+                    selectedColor: const Color(0xFF3182CE),
+                    backgroundColor: const Color(0xFF13241B),
+                    labelStyle: TextStyle(color: !_isVsAi ? Colors.white : const Color(0xFFA9A396)),
+                    side: BorderSide(color: !_isVsAi ? const Color(0xFF3182CE) : const Color(0xFF28543A)),
+                    onSelected: (_) {
+                      setState(() {
+                        _isVsAi = false;
+                        _p2Name = "Player 2";
+                        _selectedBatters['p2'] = [];
+                        _selectedBowlers['p2'] = null;
+                        _battersExpanded['p2'] = true;
+                        _bowlersExpanded['p2'] = true;
+                      });
+                    },
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+          ],
+
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
@@ -621,7 +569,7 @@ class _SuperOverGamePageState extends ConsumerState<SuperOverGamePage> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    "Each player must pick exactly 2 Batters and 1 Bowler for the 6-ball Super Over duel. Use the search bar & category filters below to find any star from past or present!",
+                    "Pick 2 Batters and 1 Bowler for the 6-ball Super Over. On each ball, both sides choose 0–6: matching numbers = OUT, otherwise batter scores their number!",
                     style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFFE2DDD1)),
                   ),
                 ),
@@ -671,16 +619,37 @@ class _SuperOverGamePageState extends ConsumerState<SuperOverGamePage> {
           SizedBox(
             width: double.infinity,
             child: ElevatedButton(
-              onPressed: (_selectedBatters['p1']!.length == 2 &&
-                      _selectedBowlers['p1'] != null &&
-                      _selectedBatters['p2']!.length == 2 &&
-                      _selectedBowlers['p2'] != null)
-                  ? () => _submitLocalSelection(
-                        'p1',
-                        _selectedBatters['p1']!,
-                        _selectedBowlers['p1']!,
-                      )
-                  : null,
+              onPressed: () {
+                final myPid = widget.mode == 'online' ? (widget.localPlayerId ?? _p1Id) : _p1Id;
+                final myBatters = _selectedBatters[myPid] ?? [];
+                final myBowler = _selectedBowlers[myPid];
+                if (widget.mode == 'online') {
+                  if (myBatters.length != 2 || myBowler == null || widget.roomCode == null) return null;
+                  return () async {
+                    try {
+                      final api = ref.read(platformApiServiceProvider);
+                      final room = await api.submitMove(
+                        roomCode: widget.roomCode!,
+                        playerId: myPid,
+                        move: {
+                          'action': 'select_players',
+                          'batters': myBatters,
+                          'bowler': myBowler,
+                        },
+                      );
+                      if (room.matchState != null && mounted) {
+                        _applyRemoteState(room.matchState!);
+                      }
+                    } catch (_) {}
+                  };
+                }
+                final p2Ready = _isVsAi ||
+                    ((_selectedBatters[_p2Id]?.length ?? 0) == 2 && _selectedBowlers[_p2Id] != null);
+                if (myBatters.length == 2 && myBowler != null && p2Ready) {
+                  return () => _submitLocalSelection(myPid, myBatters, myBowler);
+                }
+                return null;
+              }(),
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFFE5A93C),
                 foregroundColor: const Color(0xFF0F1E16),
@@ -688,7 +657,7 @@ class _SuperOverGamePageState extends ConsumerState<SuperOverGamePage> {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               ),
               child: Text(
-                "START SUPER OVER MATCH",
+                widget.mode == 'online' ? "LOCK IN SQUAD" : "START SUPER OVER MATCH",
                 style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold, letterSpacing: 0.5),
               ),
             ),
@@ -1173,14 +1142,22 @@ class _SuperOverGamePageState extends ConsumerState<SuperOverGamePage> {
                           crossAxisAlignment: CrossAxisAlignment.baseline,
                           textBaseline: TextBaseline.alphabetic,
                           children: [
-                            Text(
-                              "$runs/$wickets",
-                              style: GoogleFonts.dmSerifDisplay(fontSize: 36, color: const Color(0xFFF1EBDD)),
+                            TweenAnimationBuilder<int>(
+                              tween: IntTween(begin: 0, end: runs),
+                              duration: const Duration(milliseconds: 350),
+                              builder: (context, animRuns, _) => Text(
+                                "$animRuns/$wickets",
+                                style: GoogleFonts.fredoka(
+                                  fontSize: 38,
+                                  fontWeight: FontWeight.w700,
+                                  color: const Color(0xFFFEF3C7),
+                                ),
+                              ),
                             ),
                             const SizedBox(width: 8),
                             Text(
                               "(${balls ~/ 6}.${balls % 6} / 1.0 Ov)",
-                              style: GoogleFonts.inter(fontSize: 14, color: const Color(0xFFA9A396)),
+                              style: GoogleFonts.fredoka(fontSize: 15, color: const Color(0xFFA7F3D0)),
                             ),
                           ],
                         ),
@@ -1269,137 +1246,18 @@ class _SuperOverGamePageState extends ConsumerState<SuperOverGamePage> {
 
           const SizedBox(height: 16),
 
-          // 2D Cricket Pitch & Active Matchup Visualizer
-          Container(
-            height: 140,
-            width: double.infinity,
-            decoration: BoxDecoration(
-              color: const Color(0xFF12281C),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: const Color(0xFF2A5038), width: 1.2),
-            ),
-            child: Stack(
-              children: [
-                // Pitch strip
-                Center(
-                  child: Container(
-                    width: 70,
-                    height: 140,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFC7A76D).withOpacity(0.2),
-                      border: Border.symmetric(
-                        vertical: BorderSide(color: const Color(0xFFC7A76D).withOpacity(0.5), width: 1),
-                      ),
-                    ),
-                  ),
-                ),
-                // Crease Lines
-                Positioned(
-                  top: 25,
-                  left: 0,
-                  right: 0,
-                  child: Center(
-                    child: Container(width: 90, height: 2, color: Colors.white.withOpacity(0.6)),
-                  ),
-                ),
-                Positioned(
-                  bottom: 25,
-                  left: 0,
-                  right: 0,
-                  child: Center(
-                    child: Container(width: 90, height: 2, color: Colors.white.withOpacity(0.6)),
-                  ),
-                ),
-
-                // Batter Position (Bottom)
-                Positioned(
-                  bottom: 12,
-                  left: 20,
-                  right: 20,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
-                        children: [
-                          CircleAvatar(
-                            radius: 14,
-                            backgroundColor: activeBatter.avatarColor,
-                            child: const Icon(Icons.sports_cricket, size: 14, color: Colors.white),
-                          ),
-                          const SizedBox(width: 8),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                activeBatter.name,
-                                style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: const Color(0xFFF1EBDD)),
-                              ),
-                              Text(
-                                "Rating ${activeBatter.battingRating} | ${activeBatter.battingStyle}",
-                                style: GoogleFonts.inter(fontSize: 10, color: const Color(0xFFA9A396)),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFE5A93C).withOpacity(0.2),
-                          borderRadius: BorderRadius.circular(4),
-                          border: Border.all(color: const Color(0xFFE5A93C)),
-                        ),
-                        child: Text("STRIKER", style: GoogleFonts.inter(fontSize: 9, fontWeight: FontWeight.bold, color: const Color(0xFFE5A93C))),
-                      ),
-                    ],
-                  ),
-                ),
-
-                // Bowler Position (Top)
-                Positioned(
-                  top: 10,
-                  left: 20,
-                  right: 20,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
-                        children: [
-                          CircleAvatar(
-                            radius: 14,
-                            backgroundColor: activeBowler.avatarColor,
-                            child: const Icon(Icons.sports_baseball, size: 14, color: Colors.white),
-                          ),
-                          const SizedBox(width: 8),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                activeBowler.name,
-                                style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: const Color(0xFFF1EBDD)),
-                              ),
-                              Text(
-                                "Rating ${activeBowler.bowlingRating} | ${activeBowler.bowlingStyle}",
-                                style: GoogleFonts.inter(fontSize: 10, color: const Color(0xFFA9A396)),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF48BB78).withOpacity(0.2),
-                          borderRadius: BorderRadius.circular(4),
-                          border: Border.all(color: const Color(0xFF48BB78)),
-                        ),
-                        child: Text("BOWLER", style: GoogleFonts.inter(fontSize: 9, fontWeight: FontWeight.bold, color: const Color(0xFF48BB78))),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+          // Animated Cartoon Hand-Cricket Stadium Clash Arena
+          HandClashArena(
+            batter: activeBatter,
+            bowler: activeBowler,
+            battingTeamName: battingName,
+            bowlingTeamName: bowlingName,
+            lastBatterNumber: _lastDelivery?.batterNumber,
+            lastBowlerNumber: _lastDelivery?.bowlerNumber,
+            lastWasWicket: _lastDelivery?.isWicket,
+            ballSequence: _innings1Balls + _innings2Balls,
+            bowlerLockedMystery: (!_isVsAi && widget.mode == 'local' && _lockedBowlerNumber != null) ||
+                (widget.mode == 'online' && _onlineBowlerLocked && !_onlineBatterLocked),
           ),
 
           const SizedBox(height: 14),
@@ -1430,25 +1288,40 @@ class _SuperOverGamePageState extends ConsumerState<SuperOverGamePage> {
           const SizedBox(height: 16),
 
           if (_status == 'finished') ...[
-            // Result Card
+            // Playful Victory Result Card
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(22),
               decoration: BoxDecoration(
-                color: const Color(0xFF14281E),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFFE5A93C), width: 1.5),
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF1F3B2C), Color(0xFF102117)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: const Color(0xFFF59E0B), width: 2.5),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFFF59E0B).withOpacity(0.25),
+                    blurRadius: 18,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
               ),
               child: Column(
                 children: [
+                  const Text("🏆", style: TextStyle(fontSize: 42))
+                      .animate()
+                      .scale(begin: const Offset(0.5, 0.5), end: const Offset(1.0, 1.0), curve: Curves.elasticOut, duration: 500.ms),
+                  const SizedBox(height: 6),
                   Text(
                     _isTie ? "MATCH TIED!" : "$_winnerName WINS!",
-                    style: GoogleFonts.dmSerifDisplay(fontSize: 26, color: const Color(0xFFE5A93C)),
+                    style: GoogleFonts.fredoka(fontSize: 28, fontWeight: FontWeight.w700, color: const Color(0xFFFBBF24)),
                   ),
                   const SizedBox(height: 8),
                   Text(
                     "$_p1Name: $_innings1Runs/$_innings1Wickets  vs  $_p2Name: $_innings2Runs/$_innings2Wickets",
-                    style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold, color: const Color(0xFFF1EBDD)),
+                    style: GoogleFonts.fredoka(fontSize: 15, fontWeight: FontWeight.w600, color: Colors.white),
                   ),
                   const SizedBox(height: 18),
                   Row(
@@ -1457,11 +1330,12 @@ class _SuperOverGamePageState extends ConsumerState<SuperOverGamePage> {
                         child: ElevatedButton(
                           onPressed: _resetMatch,
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFFE5A93C),
+                            backgroundColor: const Color(0xFFF59E0B),
                             foregroundColor: const Color(0xFF0F1E16),
-                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                           ),
-                          child: const Text("PLAY AGAIN", style: TextStyle(fontWeight: FontWeight.bold)),
+                          child: Text("PLAY AGAIN", style: GoogleFonts.fredoka(fontWeight: FontWeight.w700, fontSize: 14)),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -1469,109 +1343,38 @@ class _SuperOverGamePageState extends ConsumerState<SuperOverGamePage> {
                         child: OutlinedButton(
                           onPressed: () => context.pop(),
                           style: OutlinedButton.styleFrom(
-                            foregroundColor: const Color(0xFFF1EBDD),
-                            side: const BorderSide(color: Color(0xFF38684D)),
-                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            foregroundColor: Colors.white,
+                            side: const BorderSide(color: Color(0xFF34D399), width: 1.5),
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                           ),
-                          child: const Text("RETURN TO HUB"),
+                          child: Text("RETURN TO HUB", style: GoogleFonts.fredoka(fontWeight: FontWeight.w600, fontSize: 14)),
                         ),
                       ),
                     ],
                   ),
                 ],
               ),
-            ),
+            ).animate().scale(begin: const Offset(0.9, 0.9), end: const Offset(1, 1), curve: Curves.easeOutBack),
           ] else ...[
-            // Interactive Controls for Bowler & Batter
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: const Color(0xFF101E17),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFF233B2E)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Bowler Selection
-                  Text(
-                    "BOWLER ACTION ($bowlingName)",
-                    style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: const Color(0xFF48BB78)),
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
-                    children: ["GOOD_LENGTH", "YORKER", "BOUNCER", "FULL", "SLOWER"].map((del) {
-                      final isSel = _selectedDeliveryType == del;
-                      return ChoiceChip(
-                        label: Text(del.replaceAll('_', ' '), style: GoogleFonts.inter(fontSize: 11)),
-                        selected: isSel,
-                        selectedColor: const Color(0xFF48BB78).withOpacity(0.35),
-                        backgroundColor: const Color(0xFF182A20),
-                        labelStyle: TextStyle(
-                          color: isSel ? const Color(0xFF48BB78) : const Color(0xFFA9A396),
-                          fontWeight: isSel ? FontWeight.bold : FontWeight.normal,
-                        ),
-                        onSelected: (val) {
-                          setState(() => _selectedDeliveryType = val ? del : null);
-                        },
-                      );
-                    }).toList(),
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  // Batter Selection
-                  Text(
-                    "BATTER ACTION ($battingName)",
-                    style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: const Color(0xFFE5A93C)),
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
-                    children: ["DEFEND", "NORMAL", "ATTACK", "LOFT"].map((shot) {
-                      final isSel = _selectedShotType == shot;
-                      return ChoiceChip(
-                        label: Text(shot, style: GoogleFonts.inter(fontSize: 11)),
-                        selected: isSel,
-                        selectedColor: const Color(0xFFE5A93C).withOpacity(0.35),
-                        backgroundColor: const Color(0xFF182A20),
-                        labelStyle: TextStyle(
-                          color: isSel ? const Color(0xFFE5A93C) : const Color(0xFFA9A396),
-                          fontWeight: isSel ? FontWeight.bold : FontWeight.normal,
-                        ),
-                        onSelected: (val) {
-                          setState(() => _selectedShotType = val ? shot : null);
-                        },
-                      );
-                    }).toList(),
-                  ),
-
-                  const SizedBox(height: 18),
-
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton.icon(
-                      onPressed: (_selectedDeliveryType != null && _selectedShotType != null)
-                          ? _submitLocalBall
-                          : null,
-                      icon: const Icon(Icons.play_arrow, size: 18),
-                      label: Text(
-                        "PLAY DELIVERY",
-                        style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, letterSpacing: 0.5),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFE5A93C),
-                        foregroundColor: const Color(0xFF0F1E16),
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+            HandCricketNumberPad(
+              isVsAi: _isVsAi,
+              isOnline: widget.mode == 'online',
+              isHumanBatting: widget.mode == 'online'
+                  ? ((widget.localPlayerId ?? _p1Id) == _onlineBattingPid)
+                  : (_currentInnings == 1),
+              battingName: battingName,
+              bowlingName: bowlingName,
+              lockedBowlerNumber: _lockedBowlerNumber,
+              bowlerAlreadyLocked: _onlineBowlerLocked,
+              batterAlreadyLocked: _onlineBatterLocked,
+              lastBatterNumber: _lastDelivery?.batterNumber,
+              lastBowlerNumber: _lastDelivery?.bowlerNumber,
+              lastWasWicket: _lastDelivery?.isWicket,
+              onAiTurnSubmit: _handleAiNumberTurn,
+              onLockBowlerNumber: _lockPassPlayBowlerNumber,
+              onPlayBatterNumber: _playPassPlayBatterNumber,
+              onOnlineSubmitNumber: _submitOnlineNumber,
             ),
           ],
         ],

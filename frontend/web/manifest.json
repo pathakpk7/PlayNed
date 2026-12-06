@@ -1,11 +1,11 @@
 {
-    "name": "PLAYNED — 2D Multiplayer Game Platform",
-    "short_name": "PLAYNED",
+    "name": "PlayNed — Tactile Multiplayer Game Platform",
+    "short_name": "PlayNed",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0E0E0C",
-    "theme_color": "#D5A84B",
-    "description": "A modern 2D multiplayer game platform featuring Hangman Reimagined, Reversi & Othello, Dots & Boxes, Quoridor, Pentago, Shut the Box, and Cricket.",
+    "background_color": "#101630",
+    "theme_color": "#FFB703",
+    "description": "A tactile 2D multiplayer & local game arcade featuring 15+ board, party, word, strategy, and sports classics across web, Android, and desktop.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

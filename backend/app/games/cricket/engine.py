@@ -23,8 +23,8 @@ CRICKET_METADATA = GameMetadata(
     bg_color_hex="#0B1A14",
     icon_name="sports_cricket",
     rules_summary=[
-        "Cricket Draft: Build a 5-player dream squad (2 Batters, 1 All-Rounder, 1 Bowler, 1 Wicket-Keeper) under a strict 100 Credit budget. Test tactical ratings or simulate a high-fidelity 5-over clash!",
-        "Super Over Duel: Pick 2 batters and 1 bowler. Battle in a 6-ball innings. Batters choose shots (Defend, Normal, Attack, Loft) while bowlers pick deliveries (Yorker, Bouncer, Good Length, Full, Slower). Highest score wins.",
+        "Cricket Draft: Build a 5-player dream squad under a budget cap and battle in a 5-over 0–6 number clash (matching numbers = OUT, otherwise batter scores their chosen number).",
+        "Super Over Duel: Pick 2 batters and 1 bowler. Battle in a 6-ball innings vs AI or another player using 0–6 hand-cricket numbers—if both pick the same number (0–6), it is OUT; otherwise the game continues and the batter scores their number.",
         "Stat Clash: Draft a squad of 5 real cricket legends to get closest to the target statistic without busting!",
         "Cricket Challenge Hub: Test your knowledge in Who Am I?, Higher/Lower, Stat or Fiction, Career Timelines, and Guess The Player mini-games."
     ]
@@ -139,3 +139,11 @@ class CricketHubEngine(BaseGameEngine):
             return [{"action": "answer"}, {"action": "next_question"}]
         else:
             return self.super_over_engine.get_available_moves(state, player_id)
+
+    def filter_state_for_player(self, state: Dict[str, Any], player_id: Optional[str]) -> Dict[str, Any]:
+        mode = state.get("active_cricket_mode", state.get("mode_id", "super_over"))
+        if mode == "super_over":
+            return self.super_over_engine.filter_state_for_player(state, player_id)
+        if mode == "draft":
+            return self.draft_engine.filter_state_for_player(state, player_id)
+        return dict(state)

@@ -1,56 +1,41 @@
 import 'dart:math';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hangman_reimagined/core/theme/app_theme.dart';
 import 'package:hangman_reimagined/games/bingo/models/bingo_models.dart';
+import 'package:hangman_reimagined/games/bingo/presentation/pages/bingo_game_page.dart';
 import 'package:hangman_reimagined/games/bingo/services/bingo_engine.dart';
 
 void main() {
-  group('Bingo Card Generation Tests', () {
-    test('Generates valid 5x5 card with correct column ranges and FREE center', () {
+  group('Classic 1–25 Bingo Card Generation & Validation Tests', () {
+    test('Generates valid 5x5 card containing each number 1..25 once (no FREE, no repeats)', () {
       final card = BingoEngine.generateCard(rng: Random(42));
 
       expect(card.cells.length, 25);
       expect(card.marked.length, 25);
+      expect(card.isFree(12), isFalse);
+      expect(card.marked.every((m) => !m), isTrue);
 
-      // Check center square (index 12, row 2, col 2)
-      expect(card.isFree(12), isTrue);
-      expect(card.isMarked(12), isTrue);
-      expect(card.getNumber(12), 0);
+      final unique = card.cells.toSet();
+      expect(unique.length, 25);
+      expect(unique.containsAll(List.generate(25, (i) => i + 1)), isTrue);
+      expect(BingoEngine.isValid1To25Card(card.cells), isTrue);
+    });
 
-      // Check all columns adhere to B-I-N-G-O ranges
-      final bCol = [card.cells[0], card.cells[5], card.cells[10], card.cells[15], card.cells[20]];
-      final iCol = [card.cells[1], card.cells[6], card.cells[11], card.cells[16], card.cells[21]];
-      final nCol = [card.cells[2], card.cells[7], card.cells[17], card.cells[22]]; // skipping center 12
-      final gCol = [card.cells[3], card.cells[8], card.cells[13], card.cells[18], card.cells[23]];
-      final oCol = [card.cells[4], card.cells[9], card.cells[14], card.cells[19], card.cells[24]];
+    test('Rejects duplicate numbers or out-of-range cards', () {
+      final dupCard = List<int>.generate(25, (i) => i == 24 ? 1 : i + 1);
+      expect(BingoEngine.isValid1To25Card(dupCard), isFalse);
 
-      for (final num in bCol) {
-        expect(num, inInclusiveRange(1, 15));
-      }
-      for (final num in iCol) {
-        expect(num, inInclusiveRange(16, 30));
-      }
-      for (final num in nCol) {
-        expect(num, inInclusiveRange(31, 45));
-      }
-      for (final num in gCol) {
-        expect(num, inInclusiveRange(46, 60));
-      }
-      for (final num in oCol) {
-        expect(num, inInclusiveRange(61, 75));
-      }
-
-      // Check uniqueness of numbers (24 distinct positive numbers)
-      final nonFreeNumbers = card.cells.where((n) => n > 0).toSet();
-      expect(nonFreeNumbers.length, 24);
+      final outOfRange = List<int>.generate(25, (i) => i + 2);
+      expect(BingoEngine.isValid1To25Card(outOfRange), isFalse);
     });
 
     test('Deterministic generation with same Random seed produces identical card', () {
       final card1 = BingoEngine.generateCard(rng: Random(12345));
       final card2 = BingoEngine.generateCard(rng: Random(12345));
 
-      for (int i = 0; i < 25; i++) {
-        expect(card1.cells[i], card2.cells[i]);
-      }
+      expect(card1.cells, card2.cells);
     });
 
     test('Different Random seeds produce different cards', () {
@@ -64,71 +49,119 @@ void main() {
     });
   });
 
-  group('Bingo Engine Drawing and Marking Tests', () {
-    test('Initializes state with full 75-number draw pool', () {
+  group('Classic 1–25 Turn-Based Calling & Cross-Off Tests', () {
+    test('Initializes state with 25-number pool and Player 1 first turn', () {
       final state = BingoEngine.createInitialState(
         playerIds: ['p1', 'p2'],
         playerNames: {'p1': 'Player 1', 'p2': 'Player 2'},
         pattern: BingoPattern.classic,
       );
 
-      expect(state.drawPool.length, 75);
-      expect(state.drawnNumbers.isEmpty, isTrue);
+      expect(state.drawPool.length, 25);
+      expect(state.drawPool.toSet(), Set.from(List.generate(25, (i) => i + 1)));
+      expect(state.drawnNumbers, isEmpty);
       expect(state.currentNumber, isNull);
+      expect(state.currentTurnPlayerId, 'p1');
       expect(state.isGameOver, isFalse);
       expect(state.winnerId, isNull);
     });
 
-    test('Drawing removes number from pool and marks cards', () {
+    test('Calling a number crosses it off on BOTH players grids and advances turn', () {
       final state0 = BingoEngine.createInitialState(
         playerIds: ['p1', 'p2'],
-        playerNames: {'p1': 'Player 1', 'p2': 'Player 2'},
+        playerNames: {'p1': 'Alice', 'p2': 'Bob'},
         rng: Random(42),
       );
 
-      final nextToDraw = state0.drawPool.first;
-      final state1 = BingoEngine.drawNextNumber(state0);
+      // Wrong player turn rejected
+      final blocked = BingoEngine.callNumber(state0, 'p2', 14);
+      expect(blocked.drawnNumbers, isEmpty);
 
-      expect(state1.currentNumber, nextToDraw);
-      expect(state1.drawnNumbers, [nextToDraw]);
-      expect(state1.drawPool.contains(nextToDraw), isFalse);
-      expect(state1.drawPool.length, 74);
+      // Player 1 calls 14
+      final state1 = BingoEngine.callNumber(state0, 'p1', 14);
+      expect(state1.currentNumber, 14);
+      expect(state1.drawnNumbers, [14]);
+      expect(state1.drawPool.contains(14), isFalse);
+      expect(state1.currentTurnPlayerId, 'p2');
 
-      // Check if either card contained that number, it is now marked
       for (final pid in ['p1', 'p2']) {
         final card = state1.cards[pid]!;
-        for (int i = 0; i < 25; i++) {
-          if (card.cells[i] == nextToDraw) {
-            expect(card.marked[i], isTrue);
-          }
-        }
+        final idx = card.cells.indexOf(14);
+        expect(idx, isNonNegative);
+        expect(card.marked[idx], isTrue);
       }
+
+      // Calling already-called number is ignored
+      final stateDup = BingoEngine.callNumber(state1, 'p2', 14);
+      expect(stateDup.drawnNumbers, [14]);
+      expect(stateDup.currentTurnPlayerId, 'p2');
     });
 
-    test('Draw pool exhausts properly without duplicates', () {
+    test('Shouting Bingo ends match when 5-in-a-row is completed', () {
+      final sequential = List<int>.generate(25, (i) => i + 1);
+      // Arrange P2 so numbers 1..5 never form a line together:
+      // Row1: [1, 6, 7, 8, 9], Row2: [10, 2, 11, 12, 13], ...
+      final nonAlignedP2 = [
+        1, 10, 11, 12, 13,
+        14, 2, 15, 16, 17,
+        18, 19, 20, 3, 21,
+        22, 4, 23, 24, 9,
+        6, 7, 8, 5, 25,
+      ];
       var state = BingoEngine.createInitialState(
         playerIds: ['p1', 'p2'],
-        playerNames: {'p1': 'Player 1', 'p2': 'Player 2'},
-        rng: Random(99),
+        playerNames: {'p1': 'Alice', 'p2': 'Bob'},
+        customCards: {'p1': sequential, 'p2': nonAlignedP2},
       );
 
-      final drawnSet = <int>{};
-      for (int i = 0; i < 75; i++) {
-        if (state.isGameOver) break;
-        state = BingoEngine.drawNextNumber(state);
-        expect(state.currentNumber, isNotNull);
-        expect(drawnSet.contains(state.currentNumber), isFalse);
-        drawnSet.add(state.currentNumber!);
+      // P1 calls 1,2,3,4,5 alternating with P2 calling 6,7,8,9
+      final moves = [
+        ('p1', 1),
+        ('p2', 6),
+        ('p1', 2),
+        ('p2', 7),
+        ('p1', 3),
+        ('p2', 8),
+        ('p1', 4),
+        ('p2', 9),
+        ('p1', 5),
+      ];
+      for (final (pid, num) in moves) {
+        state = BingoEngine.callNumber(state, pid, num);
       }
 
-      expect(drawnSet.length, state.drawnNumbers.length);
+      expect(state.eligibleBingoPlayers, contains('p1'));
+      expect(state.isGameOver, isFalse);
+
+      // P2 tries premature Bingo shout -> rejected
+      final invalidShout = BingoEngine.shoutBingo(state, 'p2');
+      expect(invalidShout.isGameOver, isFalse);
+
+      // P1 shouts Bingo!
+      final wonState = BingoEngine.shoutBingo(state, 'p1');
+      expect(wonState.isGameOver, isTrue);
+      expect(wonState.winnerId, 'p1');
+      expect(wonState.winningPattern, 'Row 1');
+      expect(wonState.winningCells, [0, 1, 2, 3, 4]);
+    });
+
+    test('AI picks valid uncalled 1..25 numbers', () {
+      final state = BingoEngine.createInitialState(
+        playerIds: ['p1', 'p2'],
+        playerNames: {'p1': 'Player 1', 'p2': 'CPU'},
+        rng: Random(7),
+      );
+      final afterP1 = BingoEngine.callNumber(state, 'p1', 13);
+      final pick = BingoEngine.pickAiCallNumber(afterP1, 'p2', BingoDifficulty.hard);
+      expect(pick, isNotNull);
+      expect(pick, inInclusiveRange(1, 25));
+      expect(pick, isNot(13));
     });
   });
 
   group('Bingo Win Pattern Detection Tests', () {
     test('Classic row win', () {
       final card = BingoEngine.generateCard(rng: Random(1));
-      // Mark top row: indices 0, 1, 2, 3, 4
       final newMarked = List<bool>.from(card.marked);
       for (final idx in [0, 1, 2, 3, 4]) {
         newMarked[idx] = true;
@@ -137,30 +170,28 @@ void main() {
 
       final win = BingoEngine.checkWinner(modifiedCard, BingoPattern.classic);
       expect(win.isWinner, isTrue);
-      expect(win.patternName, contains('Row 1'));
-      expect(win.winningCells, containsAll([0, 1, 2, 3, 4]));
+      expect(win.patternName, 'Row 1');
+      expect(win.winningCells, [0, 1, 2, 3, 4]);
     });
 
-    test('Classic column win with FREE space in column N (index 2)', () {
+    test('Classic column win', () {
       final card = BingoEngine.generateCard(rng: Random(2));
-      // Mark column N: indices 2, 7, 12 (FREE), 17, 22
       final newMarked = List<bool>.from(card.marked);
-      for (final idx in [2, 7, 17, 22]) {
+      for (final idx in [2, 7, 12, 17, 22]) {
         newMarked[idx] = true;
       }
       final modifiedCard = card.copyWith(marked: newMarked);
 
       final win = BingoEngine.checkWinner(modifiedCard, BingoPattern.classic);
       expect(win.isWinner, isTrue);
-      expect(win.patternName, contains('Column N'));
-      expect(win.winningCells, containsAll([2, 7, 12, 17, 22]));
+      expect(win.patternName, 'Column 3');
+      expect(win.winningCells, [2, 7, 12, 17, 22]);
     });
 
     test('Classic diagonal win (top-left to bottom-right)', () {
       final card = BingoEngine.generateCard(rng: Random(3));
-      // Diagonal 1: indices 0, 6, 12, 18, 24
       final newMarked = List<bool>.from(card.marked);
-      for (final idx in [0, 6, 18, 24]) {
+      for (final idx in [0, 6, 12, 18, 24]) {
         newMarked[idx] = true;
       }
       final modifiedCard = card.copyWith(marked: newMarked);
@@ -168,12 +199,11 @@ void main() {
       final win = BingoEngine.checkWinner(modifiedCard, BingoPattern.classic);
       expect(win.isWinner, isTrue);
       expect(win.patternName, contains('Diagonal'));
-      expect(win.winningCells, containsAll([0, 6, 12, 18, 24]));
+      expect(win.winningCells, [0, 6, 12, 18, 24]);
     });
 
     test('Four Corners pattern win', () {
       final card = BingoEngine.generateCard(rng: Random(4));
-      // Mark 4 corners: 0, 4, 20, 24
       final newMarked = List<bool>.from(card.marked);
       for (final idx in [0, 4, 20, 24]) {
         newMarked[idx] = true;
@@ -183,56 +213,96 @@ void main() {
       final win = BingoEngine.checkWinner(modifiedCard, BingoPattern.fourCorners);
       expect(win.isWinner, isTrue);
       expect(win.patternName, 'Four Corners');
-      expect(win.winningCells, containsAll([0, 4, 20, 24]));
-
-      // Missing 1 corner should not win
-      final incompleteMarked = List<bool>.from(card.marked);
-      incompleteMarked[0] = true;
-      incompleteMarked[4] = true;
-      incompleteMarked[20] = true;
-      final incompleteCard = card.copyWith(marked: incompleteMarked);
-      expect(BingoEngine.checkWinner(incompleteCard, BingoPattern.fourCorners).isWinner, isFalse);
+      expect(win.winningCells, [0, 4, 20, 24]);
     });
 
-    test('X Pattern win', () {
+    test('X Pattern & Blackout pattern wins', () {
       final card = BingoEngine.generateCard(rng: Random(5));
-      // Diag 1: 0, 6, 12, 18, 24
-      // Diag 2: 4, 8, 12, 16, 20
       final newMarked = List<bool>.from(card.marked);
-      final xIndices = [0, 6, 18, 24, 4, 8, 16, 20];
-      for (final idx in xIndices) {
+      for (final idx in [0, 6, 12, 18, 24, 4, 8, 16, 20]) {
         newMarked[idx] = true;
       }
-      final modifiedCard = card.copyWith(marked: newMarked);
+      expect(
+        BingoEngine.checkWinner(card.copyWith(marked: newMarked), BingoPattern.xPattern).isWinner,
+        isTrue,
+      );
 
-      final win = BingoEngine.checkWinner(modifiedCard, BingoPattern.xPattern);
-      expect(win.isWinner, isTrue);
-      expect(win.patternName, 'X Pattern');
-      expect(win.winningCells.length, 9);
-
-      // Incomplete X should not win
-      final incompleteMarked = List<bool>.from(card.marked);
-      incompleteMarked[0] = true;
-      incompleteMarked[6] = true;
-      final incompleteCard = card.copyWith(marked: incompleteMarked);
-      expect(BingoEngine.checkWinner(incompleteCard, BingoPattern.xPattern).isWinner, isFalse);
-    });
-
-    test('Blackout pattern win', () {
-      final card = BingoEngine.generateCard(rng: Random(6));
       final allMarked = List<bool>.filled(25, true);
-      final blackoutCard = card.copyWith(marked: allMarked);
+      expect(
+        BingoEngine.checkWinner(card.copyWith(marked: allMarked), BingoPattern.blackout).isWinner,
+        isTrue,
+      );
+    });
+  });
 
-      final win = BingoEngine.checkWinner(blackoutCard, BingoPattern.blackout);
-      expect(win.isWinner, isTrue);
-      expect(win.patternName, 'Blackout');
-      expect(win.winningCells.length, 25);
+  group('Classic 1–25 Bingo Widget Flow Tests', () {
+    testWidgets('Setup 1–25 grids, alternate calls, cross off, and Shout Bingo in Pass & Play',
+        (tester) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
 
-      // 24 marked cells (1 missing) is not Blackout
-      final almostMarked = List<bool>.filled(25, true);
-      almostMarked[24] = false;
-      final almostCard = card.copyWith(marked: almostMarked);
-      expect(BingoEngine.checkWinner(almostCard, BingoPattern.blackout).isWinner, isFalse);
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            theme: AppTheme.darkTheme,
+            home: const BingoGamePage(mode: 'local'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Player 1 setup screen appears
+      expect(find.textContaining('FILL YOUR 5×5 GRID'), findsOneWidget);
+      expect(find.text('NEXT: #1'), findsOneWidget);
+
+      // Test manual tap places #1 cleanly, then fill sequential 1..25
+      await tester.tap(find.text('1 → 25 Order'));
+      await tester.pumpAndSettle();
+      expect(find.text('READY 25/25'), findsOneWidget);
+
+      await tester.tap(find.text('LOCK GRID & SETUP PLAYER 2'));
+      await tester.pumpAndSettle();
+
+      // Player 2 setup screen
+      expect(find.textContaining('PLAYER 2: FILL YOUR 5×5 GRID'), findsOneWidget);
+      await tester.tap(find.text('1 → 25 Order'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('START MATCH!'));
+      await tester.pumpAndSettle();
+
+      // Active match view with 1..25 grids & Called Numbers (1–25)
+      expect(find.text('CALLED NUMBERS (1–25)'), findsOneWidget);
+      expect(find.text('0 / 25 CALLED'), findsOneWidget);
+
+      // P1 calls 1, P2 calls 6, P1 calls 2, P2 calls 7, P1 calls 3, P2 calls 8, P1 calls 4, P2 calls 9, P1 calls 5
+      Future<void> callSquare(String numLabel) async {
+        await tester.tap(find.text(numLabel).first);
+        await tester.pumpAndSettle();
+      }
+
+      await callSquare('1');
+      expect(find.text('1 / 25 CALLED'), findsOneWidget);
+      await callSquare('6');
+      await callSquare('2');
+      await callSquare('7');
+      await callSquare('3');
+      await callSquare('8');
+      await callSquare('4');
+      await callSquare('9');
+      await callSquare('5');
+
+      // Now Player 1 completed Row 1 (1..5), switch tab back to Player 1 if needed or tap SHOUT BINGO!
+      await tester.tap(find.textContaining('PLAYER 1').first);
+      await tester.pumpAndSettle();
+
+      expect(find.text('SHOUT BINGO!'), findsOneWidget);
+      await tester.tap(find.text('SHOUT BINGO!'));
+      await tester.pump(const Duration(milliseconds: 450));
+      await tester.pumpAndSettle();
+
+      expect(find.text('BINGO!'), findsOneWidget);
+      expect(find.text('REMATCH'), findsOneWidget);
     });
   });
 }

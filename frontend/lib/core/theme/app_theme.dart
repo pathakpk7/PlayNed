@@ -1,22 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:hangman_reimagined/platform/theme/playned_design_tokens.dart';
 
 class AppTheme {
-  // Sophisticated Carbon & Obsidian Palette
-  static const Color darkBackground = Color(0xFF090A0D);
-  static const Color darkSurface = Color(0xFF12141A);
-  static const Color darkSurfaceElevated = Color(0xFF191C24);
-  static const Color darkBorder = Color(0xFF242834);
-  
-  static const Color paperText = Color(0xFFF5F6F8);
-  static const Color mutedInk = Color(0xFF9DA2B3);
-  
-  static const Color goldAccent = Color(0xFFF59E0B);
-  static const Color terracottaAccent = Color(0xFFF43F5E);
-  static const Color sageSuccess = Color(0xFF10B981);
+  static const Color darkBackground = PlayNedTokens.background;
+  static const Color darkSurface = PlayNedTokens.surface;
+  static const Color darkSurfaceElevated = PlayNedTokens.surfaceElevated;
+  static const Color darkBorder = PlayNedTokens.border;
+
+  static const Color paperText = PlayNedTokens.textPrimary;
+  static const Color mutedInk = PlayNedTokens.textSecondary;
+
+  static const Color goldAccent = PlayNedTokens.brandGold;
+  static const Color terracottaAccent = PlayNedTokens.terracotta;
+  static const Color sageSuccess = PlayNedTokens.sageGreen;
 
   static ThemeData get darkTheme {
-    final baseTextTheme = GoogleFonts.interTextTheme(ThemeData.dark().textTheme);
+    final baseTextTheme = GoogleFonts.nunitoTextTheme(ThemeData.dark().textTheme);
 
     return ThemeData(
       useMaterial3: true,
@@ -24,80 +24,78 @@ class AppTheme {
       scaffoldBackgroundColor: darkBackground,
       colorScheme: const ColorScheme.dark(
         primary: goldAccent,
-        secondary: terracottaAccent,
+        secondary: PlayNedTokens.brandElectric,
         surface: darkSurface,
         error: terracottaAccent,
         onSurface: paperText,
       ),
       textTheme: baseTextTheme.copyWith(
-        displayLarge: GoogleFonts.plusJakartaSans(
+        displayLarge: GoogleFonts.fredoka(
           color: paperText,
-          fontSize: 40,
-          fontWeight: FontWeight.w800,
-          letterSpacing: -1.0,
-        ),
-        displayMedium: GoogleFonts.plusJakartaSans(
-          color: paperText,
-          fontSize: 30,
+          fontSize: 42,
           fontWeight: FontWeight.w700,
-          letterSpacing: -0.6,
         ),
-        displaySmall: GoogleFonts.plusJakartaSans(
+        displayMedium: GoogleFonts.fredoka(
+          color: paperText,
+          fontSize: 32,
+          fontWeight: FontWeight.w700,
+        ),
+        displaySmall: GoogleFonts.fredoka(
           color: paperText,
           fontSize: 24,
           fontWeight: FontWeight.w700,
-          letterSpacing: -0.4,
         ),
-        headlineMedium: GoogleFonts.plusJakartaSans(
+        headlineMedium: GoogleFonts.fredoka(
           color: paperText,
           fontSize: 20,
           fontWeight: FontWeight.w600,
-          letterSpacing: -0.2,
         ),
-        titleLarge: GoogleFonts.plusJakartaSans(
+        titleLarge: GoogleFonts.fredoka(
           color: paperText,
           fontSize: 18,
           fontWeight: FontWeight.w600,
-          letterSpacing: -0.1,
         ),
-        bodyLarge: GoogleFonts.inter(
+        bodyLarge: GoogleFonts.nunito(
           color: paperText,
           fontSize: 15,
-          fontWeight: FontWeight.w400,
+          fontWeight: FontWeight.w600,
           height: 1.5,
         ),
-        bodyMedium: GoogleFonts.inter(
+        bodyMedium: GoogleFonts.nunito(
           color: mutedInk,
           fontSize: 13.5,
-          fontWeight: FontWeight.w400,
+          fontWeight: FontWeight.w600,
           height: 1.45,
         ),
-        labelLarge: GoogleFonts.plusJakartaSans(
+        labelLarge: GoogleFonts.fredoka(
           color: paperText,
-          fontSize: 13.5,
+          fontSize: 14,
           fontWeight: FontWeight.w600,
-          letterSpacing: 0.1,
         ),
       ),
       cardTheme: CardThemeData(
         color: darkSurface,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
-          side: const BorderSide(color: darkBorder, width: 1),
+          borderRadius: BorderRadius.circular(PlayNedTokens.radiusMd),
+          side: const BorderSide(color: darkBorder, width: 2),
         ),
       ),
       dividerTheme: const DividerThemeData(
         color: darkBorder,
-        thickness: 1,
+        thickness: 1.5,
         space: 1,
       ),
-      appBarTheme: const AppBarTheme(
+      appBarTheme: AppBarTheme(
         backgroundColor: darkBackground,
         elevation: 0,
         centerTitle: false,
         scrolledUnderElevation: 0,
-        titleTextStyle: TextStyle(color: paperText, fontSize: 17, fontWeight: FontWeight.w700),
+        titleTextStyle: GoogleFonts.fredoka(
+          color: paperText,
+          fontSize: 18,
+          fontWeight: FontWeight.w700,
+        ),
       ),
     );
   }

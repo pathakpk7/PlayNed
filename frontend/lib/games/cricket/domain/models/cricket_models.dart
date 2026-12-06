@@ -175,6 +175,8 @@ class DeliveryRecord {
   final String batterId;
   final String deliveryType;
   final String shotType;
+  final int? bowlerNumber;
+  final int? batterNumber;
   final int runs;
   final bool isWicket;
   final String outcome;
@@ -186,6 +188,8 @@ class DeliveryRecord {
     required this.batterId,
     required this.deliveryType,
     required this.shotType,
+    this.bowlerNumber,
+    this.batterNumber,
     required this.runs,
     required this.isWicket,
     required this.outcome,
@@ -199,9 +203,11 @@ class DeliveryRecord {
       batterId: json['batter_id'] as String? ?? '',
       deliveryType: json['delivery_type'] as String? ?? 'GOOD_LENGTH',
       shotType: json['shot_type'] as String? ?? 'NORMAL',
+      bowlerNumber: (json['bowler_number'] as num?)?.toInt(),
+      batterNumber: (json['batter_number'] as num?)?.toInt(),
       runs: json['runs'] as int? ?? 0,
       isWicket: json['is_wicket'] as bool? ?? false,
-      outcome: json['outcome'] as String? ?? '0',
+      outcome: json['outcome'] as String? ?? json['result'] as String? ?? '0',
       commentary: json['commentary'] as String? ?? '',
     );
   }

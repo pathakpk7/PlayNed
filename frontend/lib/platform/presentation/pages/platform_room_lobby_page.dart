@@ -2,17 +2,19 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 import '../../../core/session/client_session.dart';
-import '../../../features/auth/presentation/providers/auth_provider.dart';
 import '../../models/game_model.dart';
 import '../../registry/game_registry.dart';
 import '../../services/platform_api_service.dart';
+import 'package:hangman_reimagined/platform/theme/playned_design_tokens.dart';
 import '../widgets/game_how_to_play_demo_dialog.dart';
 import '../widgets/platform_app_bar.dart';
+import '../widgets/playned_components.dart';
 
 class PlatformRoomLobbyPage extends ConsumerStatefulWidget {
   final String roomCode;
@@ -217,25 +219,48 @@ class _PlatformRoomLobbyPageState extends ConsumerState<PlatformRoomLobbyPage> {
   Widget build(BuildContext context) {
     if (_isLoading) {
       return Scaffold(
+        backgroundColor: PlayNedTokens.background,
         appBar: PlatformAppBar(title: "ROOM ${widget.roomCode}"),
-        body: const Center(child: CircularProgressIndicator(color: Color(0xFFD5A84B))),
+        body: const PlayNedBackgroundPattern(
+          child: Center(child: CircularProgressIndicator(color: PlayNedTokens.brandGold)),
+        ),
       );
     }
 
     if (_errorMessage != null || _room == null) {
       return Scaffold(
+        backgroundColor: PlayNedTokens.background,
         appBar: const PlatformAppBar(title: "ROOM ERROR"),
-        body: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(_errorMessage ?? "Room not found", style: const TextStyle(color: Color(0xFFE57373), fontSize: 16)),
-              const SizedBox(height: 16),
-              ElevatedButton(
-                onPressed: () => context.go('/'),
-                child: const Text("RETURN HOME"),
+        body: PlayNedBackgroundPattern(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: PlayNedCard(
+                padding: const EdgeInsets.all(28),
+                borderColor: PlayNedTokens.terracotta,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.error_outline_rounded, size: 42, color: PlayNedTokens.terracotta),
+                    const SizedBox(height: 12),
+                    Text(
+                      _errorMessage ?? "Room not found",
+                      style: GoogleFonts.fredoka(
+                        color: PlayNedTokens.textPrimary,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    PlayNedButton(
+                      label: "RETURN HOME",
+                      icon: Icons.home_rounded,
+                      onPressed: () => context.go('/'),
+                    ),
+                  ],
+                ),
               ),
-            ],
+            ),
           ),
         ),
       );
@@ -243,272 +268,336 @@ class _PlatformRoomLobbyPageState extends ConsumerState<PlatformRoomLobbyPage> {
 
     final room = _room!;
     final game = _game ?? PlayNedGameRegistry.allGames.first;
+    final accent = game.accentColor;
     final localPid = _getLocalPlayerId();
     final isHost = room.hostPlayerId == localPid;
     final localPlayer = room.players.firstWhere((p) => p.playerId == localPid, orElse: () => room.players.first);
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0F0F0D),
+      backgroundColor: PlayNedTokens.background,
       appBar: PlatformAppBar(title: "ROOM ${room.roomCode}"),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1100),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 20.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Room Code Card
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF181816),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFFD5A84B), width: 1.5),
-                  ),
-                  child: Column(
-                    children: [
-                      Text(
-                        "ROOM CODE",
-                        style: GoogleFonts.inter(
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 2.0,
-                          color: const Color(0xFFA9A396),
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            room.roomCode,
-                            style: GoogleFonts.dmSerifDisplay(
-                              fontSize: 38,
-                              letterSpacing: 6.0,
-                              color: const Color(0xFFD5A84B),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          IconButton(
-                            icon: const Icon(Icons.copy_outlined, size: 20, color: Color(0xFFF1EBDD)),
-                            tooltip: "Copy Room Code",
-                            onPressed: () {
-                              Clipboard.setData(ClipboardData(text: room.roomCode));
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text("Room Code ${room.roomCode} copied!")),
-                              );
-                            },
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        "Selected Game: ${game.name}",
-                        style: GoogleFonts.inter(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: const Color(0xFFF1EBDD),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: 20),
-
-                // Player List Header
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      "PLAYERS (${room.players.length} / ${room.maxPlayers})",
-                      style: GoogleFonts.inter(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 1.2,
-                        color: const Color(0xFFA9A396),
-                      ),
+      body: PlayNedBackgroundPattern(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1100),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 20.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Room Code Card (Clay + Skeuomorphic Bezel)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(24),
+                    decoration: PlayNedTokens.clayDecoration(
+                      color: PlayNedTokens.surface,
+                      accentRim: PlayNedTokens.brandGold,
+                      radius: PlayNedTokens.radiusXl,
+                      depth: 6,
                     ),
-                    if (room.players.length < game.minPlayers)
-                      Text(
-                        "Waiting for at least ${game.minPlayers} players...",
-                        style: GoogleFonts.inter(fontSize: 10.5, fontStyle: FontStyle.italic, color: const Color(0xFFE5A93C)),
-                      ),
-                  ],
-                ),
-
-                const SizedBox(height: 10),
-
-                // Player Cards
-                ...room.players.map((p) {
-                  final isMe = p.playerId == localPid;
-                  return Container(
-                    margin: const EdgeInsets.only(bottom: 8),
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF141412),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: isMe ? const Color(0xFFD5A84B).withOpacity(0.5) : const Color(0xFF2A2A26),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    child: Column(
                       children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                          decoration: PlayNedTokens.neuDecoration(
+                            recessed: true,
+                            radius: PlayNedTokens.radiusPill,
+                            accentBorder: PlayNedTokens.brandGold.withOpacity(0.5),
+                          ),
+                          child: Text(
+                            "ROOM CODE",
+                            style: GoogleFonts.fredoka(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 1.6,
+                              color: PlayNedTokens.brandGold,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
                         Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            CircleAvatar(
-                              radius: 16,
-                              backgroundColor: p.isHost ? const Color(0xFFD5A84B) : const Color(0xFF2A2A26),
-                              child: Text(
-                                p.displayName.isNotEmpty ? p.displayName[0].toUpperCase() : 'P',
-                                style: GoogleFonts.inter(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.bold,
-                                  color: p.isHost ? const Color(0xFF0F0F0D) : const Color(0xFFF1EBDD),
-                                ),
+                            Text(
+                              room.roomCode,
+                              style: GoogleFonts.fredoka(
+                                fontSize: 42,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 6.0,
+                                color: PlayNedTokens.brandGold,
                               ),
                             ),
-                            const SizedBox(width: 12),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Text(
-                                      p.displayName,
-                                      style: GoogleFonts.inter(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.bold,
-                                        color: const Color(0xFFF1EBDD),
-                                      ),
-                                    ),
-                                    if (isMe)
-                                      Text(
-                                        " (YOU)",
-                                        style: GoogleFonts.inter(fontSize: 10, color: const Color(0xFFD5A84B)),
-                                      ),
-                                  ],
-                                ),
-                                if (p.team != null)
-                                  Text(
-                                    p.team!,
-                                    style: GoogleFonts.inter(fontSize: 10, color: const Color(0xFFA9A396)),
-                                  ),
-                              ],
+                            const SizedBox(width: 8),
+                            Container(
+                              decoration: PlayNedTokens.neuDecoration(
+                                color: PlayNedTokens.surfaceElevated,
+                                radius: 12,
+                                accentBorder: PlayNedTokens.borderBright,
+                              ),
+                              child: IconButton(
+                                icon: const Icon(Icons.copy_rounded, size: 20, color: PlayNedTokens.textPrimary),
+                                tooltip: "Copy Room Code",
+                                onPressed: () {
+                                  Clipboard.setData(ClipboardData(text: room.roomCode));
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(content: Text("Room Code ${room.roomCode} copied!")),
+                                  );
+                                },
+                              ),
                             ),
                           ],
                         ),
-                        Row(
-                          children: [
-                            if (p.isHost)
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFD5A84B).withOpacity(0.18),
-                                  borderRadius: BorderRadius.circular(4),
-                                ),
-                                child: Text(
-                                  "HOST",
-                                  style: GoogleFonts.inter(
-                                    fontSize: 9,
-                                    fontWeight: FontWeight.bold,
-                                    letterSpacing: 0.8,
-                                    color: const Color(0xFFD5A84B),
-                                  ),
-                                ),
-                              )
-                            else
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: p.isReady
-                                      ? const Color(0xFF48BB78).withOpacity(0.18)
-                                      : const Color(0xFF2A2A26),
-                                  borderRadius: BorderRadius.circular(4),
-                                ),
-                                child: Text(
-                                  p.isReady ? "READY" : "WAITING",
-                                  style: GoogleFonts.inter(
-                                    fontSize: 9,
-                                    fontWeight: FontWeight.bold,
-                                    letterSpacing: 0.8,
-                                    color: p.isReady ? const Color(0xFF48BB78) : const Color(0xFFA9A396),
-                                  ),
-                                ),
-                              ),
-                          ],
+                        const SizedBox(height: 10),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: accent.withOpacity(0.14),
+                            borderRadius: BorderRadius.circular(PlayNedTokens.radiusPill),
+                            border: Border.all(color: accent.withOpacity(0.45), width: 1.4),
+                          ),
+                          child: Text(
+                            "Selected Game: ${game.name}",
+                            style: GoogleFonts.nunito(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              color: PlayNedTokens.textPrimary,
+                            ),
+                          ),
                         ),
                       ],
                     ),
-                  );
-                }),
-
-                const SizedBox(height: 24),
-
-                // Actions: Host Start vs Guest Ready
-                if (isHost)
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFD5A84B),
-                        foregroundColor: const Color(0xFF0F0F0D),
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                      ),
-                      onPressed: room.players.length >= game.minPlayers ? _startMatch : null,
-                      icon: const Icon(Icons.play_arrow, size: 20),
-                      label: Text(
-                        "START GAME",
-                        style: GoogleFonts.inter(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 1.2,
-                        ),
-                      ),
-                    ),
                   )
-                else
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: localPlayer.isReady ? const Color(0xFF2A2A26) : const Color(0xFF48BB78),
-                        foregroundColor: const Color(0xFFF1EBDD),
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      .animate()
+                      .fadeIn(duration: 260.ms)
+                      .scale(begin: const Offset(0.96, 0.96), end: const Offset(1, 1), duration: 260.ms, curve: Curves.easeOutBack),
+
+                  const SizedBox(height: 22),
+
+                  // Player List Header
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color: accent.withOpacity(0.16),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: accent.withOpacity(0.45), width: 1.5),
+                            ),
+                            child: Icon(Icons.groups_rounded, size: 16, color: accent),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            "PLAYERS (${room.players.length} / ${room.maxPlayers})",
+                            style: GoogleFonts.fredoka(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.6,
+                              color: PlayNedTokens.textPrimary,
+                            ),
+                          ),
+                        ],
                       ),
-                      onPressed: _toggleReady,
-                      icon: Icon(localPlayer.isReady ? Icons.close : Icons.check, size: 18),
-                      label: Text(
-                        localPlayer.isReady ? "SET NOT READY" : "I'M READY",
-                        style: GoogleFonts.inter(
-                          fontSize: 13,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 1.0,
+                      if (room.players.length < game.minPlayers)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: PlayNedTokens.brandGold.withOpacity(0.15),
+                            borderRadius: BorderRadius.circular(PlayNedTokens.radiusPill),
+                            border: Border.all(color: PlayNedTokens.brandGold.withOpacity(0.5), width: 1.4),
+                          ),
+                          child: Text(
+                            "Waiting for at least ${game.minPlayers} players...",
+                            style: GoogleFonts.nunito(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                              color: PlayNedTokens.brandGold,
+                            ),
+                          ),
                         ),
+                    ],
+                  ),
+
+                  const SizedBox(height: 12),
+
+                  // Player Cards
+                  ...room.players.map((p) {
+                    final isMe = p.playerId == localPid;
+                    final cardColor = isMe ? PlayNedTokens.brandGold : PlayNedTokens.borderBright;
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                      decoration: BoxDecoration(
+                        color: PlayNedTokens.surface,
+                        borderRadius: BorderRadius.circular(PlayNedTokens.radiusMd),
+                        border: Border.all(
+                          color: isMe ? PlayNedTokens.brandGold.withOpacity(0.8) : cardColor,
+                          width: 2,
+                        ),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: PlayNedTokens.cartoonOutline,
+                            offset: Offset(0, 3),
+                          ),
+                        ],
                       ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Row(
+                            children: [
+                              Container(
+                                width: 38,
+                                height: 38,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: p.isHost ? PlayNedTokens.brandGold : PlayNedTokens.surfaceElevated,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: p.isHost ? PlayNedTokens.cartoonOutline : accent.withOpacity(0.6),
+                                    width: 2,
+                                  ),
+                                ),
+                                child: Text(
+                                  p.displayName.isNotEmpty ? p.displayName[0].toUpperCase() : 'P',
+                                  style: GoogleFonts.fredoka(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700,
+                                    color: p.isHost ? PlayNedTokens.textInverse : PlayNedTokens.textPrimary,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Text(
+                                        p.displayName,
+                                        style: GoogleFonts.nunito(
+                                          fontSize: 14.5,
+                                          fontWeight: FontWeight.w800,
+                                          color: PlayNedTokens.textPrimary,
+                                        ),
+                                      ),
+                                      if (isMe)
+                                        Text(
+                                          " (YOU)",
+                                          style: GoogleFonts.fredoka(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w700,
+                                            color: PlayNedTokens.brandGold,
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                  if (p.team != null)
+                                    Text(
+                                      p.team!,
+                                      style: GoogleFonts.nunito(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: PlayNedTokens.textSecondary,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ],
+                          ),
+                          Row(
+                            children: [
+                              if (p.isHost)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: PlayNedTokens.brandGold.withOpacity(0.18),
+                                    borderRadius: BorderRadius.circular(PlayNedTokens.radiusPill),
+                                    border: Border.all(color: PlayNedTokens.brandGold.withOpacity(0.6), width: 1.5),
+                                  ),
+                                  child: Text(
+                                    "HOST",
+                                    style: GoogleFonts.fredoka(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: 0.8,
+                                      color: PlayNedTokens.brandGold,
+                                    ),
+                                  ),
+                                )
+                              else
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: p.isReady
+                                        ? PlayNedTokens.sageGreen.withOpacity(0.18)
+                                        : PlayNedTokens.surfaceElevated,
+                                    borderRadius: BorderRadius.circular(PlayNedTokens.radiusPill),
+                                    border: Border.all(
+                                      color: p.isReady
+                                          ? PlayNedTokens.sageGreen.withOpacity(0.6)
+                                          : PlayNedTokens.borderBright,
+                                      width: 1.5,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    p.isReady ? "READY" : "WAITING",
+                                    style: GoogleFonts.fredoka(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: 0.8,
+                                      color: p.isReady ? PlayNedTokens.sageGreen : PlayNedTokens.textSecondary,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    );
+                  }),
+
+                  const SizedBox(height: 24),
+
+                  // Actions: Host Start vs Guest Ready
+                  if (isHost)
+                    PlayNedButton(
+                      width: double.infinity,
+                      label: "START GAME",
+                      icon: Icons.play_arrow_rounded,
+                      variant: PlayNedButtonVariant.primary,
+                      customAccent: PlayNedTokens.brandGold,
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      onPressed: room.players.length >= game.minPlayers ? _startMatch : null,
+                    )
+                  else
+                    PlayNedButton(
+                      width: double.infinity,
+                      label: localPlayer.isReady ? "SET NOT READY" : "I'M READY",
+                      icon: localPlayer.isReady ? Icons.close_rounded : Icons.check_circle_rounded,
+                      variant: localPlayer.isReady ? PlayNedButtonVariant.secondary : PlayNedButtonVariant.primary,
+                      customAccent: localPlayer.isReady ? PlayNedTokens.borderBright : PlayNedTokens.sageGreen,
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      onPressed: _toggleReady,
+                    ),
+
+                  const SizedBox(height: 16),
+
+                  Center(
+                    child: PlayNedButton(
+                      label: "Watch ${game.name} Demo & Rules",
+                      icon: Icons.ondemand_video_rounded,
+                      variant: PlayNedButtonVariant.ghost,
+                      customAccent: const Color(0xFF38BDF8),
+                      onPressed: () => GameHowToPlayDemoDialog.show(context, game.id),
                     ),
                   ),
 
-                const SizedBox(height: 20),
-
-                Center(
-                  child: TextButton.icon(
-                    icon: const Icon(Icons.ondemand_video_outlined, size: 16, color: Color(0xFF38BDF8)),
-                    label: Text(
-                      "Watch ${game.name} Demo & Rules",
-                      style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: const Color(0xFF38BDF8)),
-                    ),
-                    onPressed: () => GameHowToPlayDemoDialog.show(context, game.id),
-                  ),
-                ),
-
-                const SizedBox(height: 16),
-              ],
+                  const SizedBox(height: 16),
+                ],
+              ),
             ),
           ),
         ),

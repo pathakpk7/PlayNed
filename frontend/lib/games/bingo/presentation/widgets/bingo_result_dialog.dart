@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:hangman_reimagined/platform/presentation/widgets/playned_components.dart';
 import 'package:hangman_reimagined/platform/theme/playned_design_tokens.dart';
 
 class BingoResultDialog extends StatelessWidget {
@@ -37,8 +39,8 @@ class BingoResultDialog extends StatelessWidget {
     return Dialog(
       backgroundColor: PlayNedTokens.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(PlayNedTokens.radiusLg),
-        side: BorderSide(color: accentColor.withOpacity(0.8), width: 1.5),
+        borderRadius: BorderRadius.circular(PlayNedTokens.radiusXl),
+        side: BorderSide(color: accentColor, width: 2.4),
       ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 440),
@@ -49,17 +51,23 @@ class BingoResultDialog extends StatelessWidget {
             children: [
               // Celebration Icon
               Container(
-                width: 64,
-                height: 64,
+                width: 70,
+                height: 70,
                 decoration: BoxDecoration(
-                  color: accentColor.withOpacity(0.15),
+                  color: accentColor,
                   shape: BoxShape.circle,
-                  border: Border.all(color: accentColor, width: 2),
+                  border: Border.all(color: PlayNedTokens.cartoonOutline, width: 2.5),
+                  boxShadow: [
+                    BoxShadow(
+                      color: PlayNedTokens.shadowLip(accentColor, 0.55),
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
                 ),
                 child: Icon(
                   isTie ? Icons.handshake_rounded : Icons.emoji_events_rounded,
-                  size: 36,
-                  color: accentColor,
+                  size: 38,
+                  color: PlayNedTokens.textInverse,
                 ),
               ),
               const SizedBox(height: PlayNedTokens.space16),
@@ -67,10 +75,10 @@ class BingoResultDialog extends StatelessWidget {
               // Title: BINGO!
               Text(
                 'BINGO!',
-                style: GoogleFonts.outfit(
-                  fontSize: 32,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 2.0,
+                style: GoogleFonts.fredoka(
+                  fontSize: 36,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1.5,
                   color: accentColor,
                 ),
               ),
@@ -78,10 +86,10 @@ class BingoResultDialog extends StatelessWidget {
 
               // Subtitle Winner statement
               Text(
-                isTie ? 'Simultaneous Bingo! Match Tied!' : '$winnerName Wins!',
-                style: GoogleFonts.inter(
+                isTie ? 'Simultaneous Bingo! Match Tied!' : '$winnerName Shouts Bingo & Wins!',
+                style: GoogleFonts.nunito(
                   fontSize: 16,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w800,
                   color: PlayNedTokens.textPrimary,
                 ),
                 textAlign: TextAlign.center,
@@ -95,14 +103,14 @@ class BingoResultDialog extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: PlayNedTokens.surfaceElevated,
                   borderRadius: BorderRadius.circular(PlayNedTokens.radiusMd),
-                  border: Border.all(color: PlayNedTokens.borderSubtle),
+                  border: Border.all(color: PlayNedTokens.borderBright, width: 1.8),
                 ),
                 child: Column(
                   children: [
-                    _buildStatRow('PATTERN', patternName ?? 'Classic'),
-                    const Divider(color: PlayNedTokens.borderSubtle, height: 16),
-                    _buildStatRow('NUMBERS DRAWN', '$numbersDrawn / 75'),
-                    const Divider(color: PlayNedTokens.borderSubtle, height: 16),
+                    _buildStatRow('WINNING LINE', patternName ?? '5 in a Row'),
+                    const Divider(color: PlayNedTokens.border, height: 16),
+                    _buildStatRow('NUMBERS CALLED', '$numbersDrawn / 25'),
+                    const Divider(color: PlayNedTokens.border, height: 16),
                     _buildStatRow('MATCH TIME', _formatDuration(matchDuration)),
                   ],
                 ),
@@ -113,47 +121,20 @@ class BingoResultDialog extends StatelessWidget {
               Row(
                 children: [
                   Expanded(
-                    child: OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: PlayNedTokens.textSecondary,
-                        side: const BorderSide(color: PlayNedTokens.border),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(PlayNedTokens.radiusSm),
-                        ),
-                      ),
+                    child: PlayNedButton(
+                      label: 'BACK TO HUB',
+                      variant: PlayNedButtonVariant.secondary,
                       onPressed: onBackToGames,
-                      child: Text(
-                        'BACK TO HUB',
-                        style: GoogleFonts.inter(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.5,
-                        ),
-                      ),
                     ),
                   ),
                   const SizedBox(width: PlayNedTokens.space12),
                   Expanded(
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: accentColor,
-                        foregroundColor: PlayNedTokens.textInverse,
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(PlayNedTokens.radiusSm),
-                        ),
-                        elevation: 0,
-                      ),
+                    child: PlayNedButton(
+                      label: 'REMATCH',
+                      icon: Icons.replay_rounded,
+                      variant: PlayNedButtonVariant.primary,
+                      customAccent: accentColor,
                       onPressed: onRematch,
-                      child: Text(
-                        'REMATCH',
-                        style: GoogleFonts.inter(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.5,
-                        ),
-                      ),
                     ),
                   ),
                 ],
@@ -162,7 +143,10 @@ class BingoResultDialog extends StatelessWidget {
           ),
         ),
       ),
-    );
+    )
+        .animate()
+        .scale(begin: const Offset(0.92, 0.92), end: const Offset(1, 1), duration: 220.ms, curve: Curves.easeOutBack)
+        .fadeIn(duration: 180.ms);
   }
 
   Widget _buildStatRow(String label, String value) {
@@ -171,16 +155,16 @@ class BingoResultDialog extends StatelessWidget {
       children: [
         Text(
           label,
-          style: GoogleFonts.inter(
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
+          style: GoogleFonts.nunito(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
             color: PlayNedTokens.textSecondary,
           ),
         ),
         Text(
           value,
-          style: GoogleFonts.spaceMono(
-            fontSize: 12,
+          style: GoogleFonts.fredoka(
+            fontSize: 13,
             fontWeight: FontWeight.w700,
             color: PlayNedTokens.textPrimary,
           ),

@@ -6,13 +6,13 @@
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta name="theme-color" content="#090A0D">
-  <meta name="description" content="PlayNed — Contemporary cross-platform multiplayer game collection featuring board classics, word deduction, and tactical matches">
+  <meta name="theme-color" content="#101630">
+  <meta name="description" content="PlayNed — Tactile cross-platform multiplayer game arcade featuring Bingo 1-25, Hand Cricket, Quoridor, Hangman Reimagined, and 15+ games.">
 
   <!-- Open Graph / Meta -->
   <meta property="og:type" content="website">
-  <meta property="og:title" content="PlayNed — One platform, endless ways to play">
-  <meta property="og:description" content="Play casual, strategy, and sports games with real-time multiplayer room codes">
+  <meta property="og:title" content="PlayNed — Tactile Arcade & Multiplayer Game Platform">
+  <meta property="og:description" content="Play casual, strategy, board, party, and sports games online or download the app to your device.">
   <meta property="og:site_name" content="PlayNed">
 
   <!-- iOS meta tags & icons -->
@@ -24,16 +24,30 @@
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>PlayNed — Online & Local Multiplayer Gaming</title>
+  <title>PlayNed — Tactile Multiplayer Game Platform</title>
   <link rel="manifest" href="manifest.json">
   <style>
     body {
-      background-color: #090A0D;
+      background-color: #101630;
       margin: 0;
       padding: 0;
       overflow: hidden;
     }
   </style>
+  <script>
+    let _playNedDeferredPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      _playNedDeferredPrompt = e;
+    });
+    window.triggerPlayNedInstall = async function () {
+      if (!_playNedDeferredPrompt) return false;
+      _playNedDeferredPrompt.prompt();
+      const choice = await _playNedDeferredPrompt.userChoice;
+      _playNedDeferredPrompt = null;
+      return choice && choice.outcome === 'accepted';
+    };
+  </script>
 </head>
 <body>
   <script src="flutter_bootstrap.js" async></script>

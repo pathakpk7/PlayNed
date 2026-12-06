@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/session/client_session.dart';
-import '../../../features/auth/presentation/providers/auth_provider.dart';
 import '../../models/game_model.dart';
 import '../../registry/game_registry.dart';
 import '../../services/platform_api_service.dart';
@@ -299,7 +299,7 @@ class _GameDetailPageState extends ConsumerState<GameDetailPage> {
                       child: Row(
                         children: [
                           _buildPatternChoiceChip(
-                            label: "Classic Line",
+                            label: "5 in a Row",
                             value: "classic",
                             selected: selectedPattern == "classic",
                             onSelected: (v) => setDialogState(() => selectedPattern = "classic"),
@@ -382,7 +382,7 @@ class _GameDetailPageState extends ConsumerState<GameDetailPage> {
                             ],
                           ),
                           const SizedBox(height: 6),
-                          Text("Play solo against an automated AI card player.", style: PlayNedTokens.bodyMuted.copyWith(fontSize: 11)),
+                          Text("Fill your 1–25 grid and take turns calling against CPU Bot.", style: PlayNedTokens.bodyMuted.copyWith(fontSize: 11)),
                           const SizedBox(height: 10),
                           SizedBox(
                             width: double.infinity,
@@ -411,7 +411,7 @@ class _GameDetailPageState extends ConsumerState<GameDetailPage> {
                       ctx: ctx,
                       icon: Icons.people_outline,
                       title: "1 vs 1 — Local (Pass & Play)",
-                      subtitle: "Two players battle on the same device with synchronized draws",
+                      subtitle: "Both players fill 1–25 grids, take turns calling, and cross off 5 in a row",
                       onTap: () {
                         Navigator.pop(ctx);
                         context.push('/games/bingo/play?mode=local&pattern=$selectedPattern');
@@ -1444,21 +1444,15 @@ class _GameDetailPageState extends ConsumerState<GameDetailPage> {
                 builder: (context, constraints) {
                   final isWidescreen = constraints.maxWidth >= 880;
 
-                  // 1. Hero Artwork & Details Card
+                  // 1. Hero Artwork & Details Card (Claymorphism + Skeuomorphic Bezel)
                   final heroCard = Container(
                     width: double.infinity,
                     padding: const EdgeInsets.all(PlayNedTokens.space24),
-                    decoration: BoxDecoration(
+                    decoration: PlayNedTokens.clayDecoration(
                       color: PlayNedTokens.surface,
-                      borderRadius: BorderRadius.circular(PlayNedTokens.radiusLg),
-                      border: Border.all(color: accent.withOpacity(0.5), width: 1.2),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withOpacity(0.3),
-                          blurRadius: 16,
-                          offset: const Offset(0, 6),
-                        ),
-                      ],
+                      accentRim: accent,
+                      radius: PlayNedTokens.radiusXl,
+                      depth: 6,
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1474,11 +1468,23 @@ class _GameDetailPageState extends ConsumerState<GameDetailPage> {
 
                         const SizedBox(height: PlayNedTokens.space16),
 
-                        // Tactile 2D Visual Banner
-                        GameCardVisual(
-                          gameId: game.id,
-                          accentColor: accent,
-                          isHovered: true,
+                        // Tactile 2D Visual Banner inside concave neumorphic screen frame
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: PlayNedTokens.neuDecoration(
+                            recessed: true,
+                            color: PlayNedTokens.surfaceRecessed,
+                            radius: PlayNedTokens.radiusMd,
+                            accentBorder: accent.withOpacity(0.55),
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(PlayNedTokens.radiusSm),
+                            child: GameCardVisual(
+                              gameId: game.id,
+                              accentColor: accent,
+                              isHovered: true,
+                            ),
+                          ),
                         ),
 
                         const SizedBox(height: PlayNedTokens.space16),
@@ -1486,10 +1492,10 @@ class _GameDetailPageState extends ConsumerState<GameDetailPage> {
                         // Title & Tagline
                         Text(
                           game.name,
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 28,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.5,
+                          style: GoogleFonts.fredoka(
+                            fontSize: 30,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.2,
                             color: PlayNedTokens.textPrimary,
                           ),
                         ),
@@ -1498,7 +1504,7 @@ class _GameDetailPageState extends ConsumerState<GameDetailPage> {
                           game.tagline,
                           style: PlayNedTokens.body.copyWith(
                             color: accent,
-                            fontWeight: FontWeight.w500,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                         const SizedBox(height: PlayNedTokens.space12),
@@ -1515,17 +1521,17 @@ class _GameDetailPageState extends ConsumerState<GameDetailPage> {
                           runSpacing: PlayNedTokens.space8,
                           children: [
                             _MetaBadge(
-                              icon: Icons.group_outlined,
+                              icon: Icons.group_rounded,
                               label: "${game.minPlayers}–${game.maxPlayers} players",
                               color: accent,
                             ),
                             _MetaBadge(
-                              icon: Icons.timer_outlined,
+                              icon: Icons.timer_rounded,
                               label: "~${game.estimatedDurationMinutes} min match",
                               color: accent,
                             ),
                             _MetaBadge(
-                              icon: Icons.devices,
+                              icon: Icons.devices_rounded,
                               label: "Local & online multiplayer",
                               color: accent,
                             ),
@@ -1533,7 +1539,10 @@ class _GameDetailPageState extends ConsumerState<GameDetailPage> {
                         ),
                       ],
                     ),
-                  );
+                  )
+                      .animate()
+                      .fadeIn(duration: 280.ms)
+                      .slideY(begin: 0.04, end: 0, duration: 280.ms, curve: Curves.easeOutBack);
 
                   // 2. Actions & Rules Right Panel
                   final actionsAndRulesPanel = Column(
@@ -1556,7 +1565,7 @@ class _GameDetailPageState extends ConsumerState<GameDetailPage> {
                           Expanded(
                             child: PlayNedButton(
                               label: "Create online room",
-                              icon: Icons.wifi,
+                              icon: Icons.wifi_rounded,
                               variant: PlayNedButtonVariant.outlined,
                               customAccent: PlayNedTokens.brandGold,
                               isLoading: _isLoading,
@@ -1569,7 +1578,7 @@ class _GameDetailPageState extends ConsumerState<GameDetailPage> {
                       const SizedBox(height: PlayNedTokens.space12),
                       PlayNedButton(
                         label: "Watch how-to-play demo",
-                        icon: Icons.play_lesson_outlined,
+                        icon: Icons.play_lesson_rounded,
                         variant: PlayNedButtonVariant.secondary,
                         customAccent: const Color(0xFF38BDF8),
                         padding: const EdgeInsets.symmetric(vertical: PlayNedTokens.space14),
@@ -1581,6 +1590,7 @@ class _GameDetailPageState extends ConsumerState<GameDetailPage> {
                       // How to Play & Game Rules Card
                       PlayNedCard(
                         padding: const EdgeInsets.all(PlayNedTokens.space20),
+                        borderColor: PlayNedTokens.borderBright,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -1589,12 +1599,27 @@ class _GameDetailPageState extends ConsumerState<GameDetailPage> {
                               children: [
                                 Row(
                                   children: [
-                                    const Icon(Icons.menu_book_outlined, size: 18, color: PlayNedTokens.brandGold),
-                                    const SizedBox(width: PlayNedTokens.space8),
+                                    Container(
+                                      padding: const EdgeInsets.all(6),
+                                      decoration: BoxDecoration(
+                                        color: PlayNedTokens.brandGold.withOpacity(0.16),
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(
+                                          color: PlayNedTokens.brandGold.withOpacity(0.45),
+                                          width: 1.5,
+                                        ),
+                                      ),
+                                      child: const Icon(
+                                        Icons.menu_book_rounded,
+                                        size: 16,
+                                        color: PlayNedTokens.brandGold,
+                                      ),
+                                    ),
+                                    const SizedBox(width: PlayNedTokens.space10),
                                     Text(
                                       "Rules and gameplay",
-                                      style: GoogleFonts.plusJakartaSans(
-                                        fontSize: 15,
+                                      style: GoogleFonts.fredoka(
+                                        fontSize: 17,
                                         fontWeight: FontWeight.w700,
                                         color: PlayNedTokens.textPrimary,
                                       ),
@@ -1603,18 +1628,30 @@ class _GameDetailPageState extends ConsumerState<GameDetailPage> {
                                 ),
                                 InkWell(
                                   onTap: () => GameHowToPlayDemoDialog.show(context, game.id),
-                                  borderRadius: BorderRadius.circular(6),
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                  borderRadius: BorderRadius.circular(PlayNedTokens.radiusPill),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF38BDF8).withOpacity(0.14),
+                                      borderRadius: BorderRadius.circular(PlayNedTokens.radiusPill),
+                                      border: Border.all(
+                                        color: const Color(0xFF38BDF8).withOpacity(0.45),
+                                        width: 1.5,
+                                      ),
+                                    ),
                                     child: Row(
                                       children: [
-                                        const Icon(Icons.ondemand_video_outlined, size: 14, color: Color(0xFF38BDF8)),
-                                        const SizedBox(width: 4),
+                                        const Icon(
+                                          Icons.ondemand_video_rounded,
+                                          size: 14,
+                                          color: Color(0xFF38BDF8),
+                                        ),
+                                        const SizedBox(width: 5),
                                         Text(
                                           "View Demo",
-                                          style: GoogleFonts.inter(
+                                          style: GoogleFonts.nunito(
                                             fontSize: 12,
-                                            fontWeight: FontWeight.bold,
+                                            fontWeight: FontWeight.w800,
                                             color: const Color(0xFF38BDF8),
                                           ),
                                         ),
@@ -1631,14 +1668,25 @@ class _GameDetailPageState extends ConsumerState<GameDetailPage> {
                                 child: Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Padding(
-                                      padding: const EdgeInsets.only(top: 4, right: 10),
-                                      child: Container(
-                                        width: 5,
-                                        height: 5,
-                                        decoration: BoxDecoration(
+                                    Container(
+                                      width: 24,
+                                      height: 24,
+                                      margin: const EdgeInsets.only(top: 1, right: 10),
+                                      alignment: Alignment.center,
+                                      decoration: BoxDecoration(
+                                        color: accent.withOpacity(0.18),
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: accent.withOpacity(0.65),
+                                          width: 1.5,
+                                        ),
+                                      ),
+                                      child: Text(
+                                        "${entry.key + 1}",
+                                        style: GoogleFonts.fredoka(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
                                           color: accent,
-                                          shape: BoxShape.circle,
                                         ),
                                       ),
                                     ),
@@ -1646,8 +1694,9 @@ class _GameDetailPageState extends ConsumerState<GameDetailPage> {
                                       child: Text(
                                         entry.value,
                                         style: PlayNedTokens.bodyMuted.copyWith(
-                                          fontSize: 13,
+                                          fontSize: 13.5,
                                           height: 1.45,
+                                          color: PlayNedTokens.textPrimary.withOpacity(0.9),
                                         ),
                                       ),
                                     ),
@@ -1659,7 +1708,10 @@ class _GameDetailPageState extends ConsumerState<GameDetailPage> {
                         ),
                       ),
                     ],
-                  );
+                  )
+                      .animate()
+                      .fadeIn(delay: 60.ms, duration: 280.ms)
+                      .slideY(begin: 0.04, end: 0, delay: 60.ms, duration: 280.ms, curve: Curves.easeOutBack);
 
                   if (isWidescreen) {
                     return Row(
@@ -1705,21 +1757,28 @@ class _MetaBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: PlayNedTokens.space10, vertical: PlayNedTokens.space6),
+      padding: const EdgeInsets.symmetric(horizontal: PlayNedTokens.space12, vertical: PlayNedTokens.space6),
       decoration: BoxDecoration(
         color: PlayNedTokens.surfaceElevated,
-        borderRadius: BorderRadius.circular(PlayNedTokens.radiusSm),
-        border: Border.all(color: PlayNedTokens.borderSubtle),
+        borderRadius: BorderRadius.circular(PlayNedTokens.radiusPill),
+        border: Border.all(color: color.withOpacity(0.4), width: 1.5),
+        boxShadow: [
+          BoxShadow(
+            color: PlayNedTokens.cartoonOutline.withOpacity(0.65),
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 13, color: color),
+          Icon(icon, size: 14, color: color),
           const SizedBox(width: PlayNedTokens.space6),
           Text(
             label,
             style: PlayNedTokens.metadata.copyWith(
-              fontSize: 10,
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
               color: PlayNedTokens.textPrimary,
             ),
           ),

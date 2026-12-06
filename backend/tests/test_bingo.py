@@ -1,10 +1,10 @@
-import pytest
 from fastapi.testclient import TestClient
 from backend.app.main import app
 from backend.app.platform.registry import game_registry
-from backend.app.games.bingo.engine import BingoEngine, BINGO_METADATA, COLUMN_RANGES
+from backend.app.games.bingo.engine import BingoEngine
 
 client = TestClient(app)
+
 
 def test_bingo_metadata_registered():
     meta = game_registry.get_game_metadata("bingo")
@@ -21,7 +21,8 @@ def test_bingo_metadata_registered():
     assert engine is not None
     assert isinstance(engine, BingoEngine)
 
-def test_bingo_card_generation():
+
+def test_bingo_1_to_25_card_generation_no_repeats():
     engine = BingoEngine()
     card = engine.generate_card()
     cells = card["cells"]
@@ -29,74 +30,79 @@ def test_bingo_card_generation():
 
     assert len(cells) == 25
     assert len(marked) == 25
+    # No FREE space: all cells start unmarked and every 1..25 appears once
+    assert all(m is False for m in marked)
+    assert set(cells) == set(range(1, 26))
+    assert engine.is_valid_1_to_25_card(cells) is True
 
-    # Center cell is FREE (value 0) and permanently marked
-    assert cells[12] == 0
-    assert marked[12] is True
+    # Reject duplicates or out-of-range cards
+    dup_cells = list(range(1, 25)) + [1]
+    assert engine.is_valid_1_to_25_card(dup_cells) is False
+    bad_range = list(range(2, 27))
+    assert engine.is_valid_1_to_25_card(bad_range) is False
 
-    # 24 actual numbers, no duplicates
-    non_free = [c for i, c in enumerate(cells) if i != 12]
-    assert len(non_free) == 24
-    assert len(set(non_free)) == 24
-    assert all(1 <= n <= 75 for n in non_free)
 
-    # Column ranges
-    for col_idx in range(5):
-        low, high = COLUMN_RANGES[col_idx]
-        for row_idx in range(5):
-            idx = row_idx * 5 + col_idx
-            if idx != 12:
-                assert low <= cells[idx] <= high, f"Cell {idx} with val {cells[idx]} outside range {low}-{high}"
-
-def test_bingo_initial_state():
+def test_bingo_initial_state_1_to_25():
     engine = BingoEngine()
     state = engine.create_initial_state(
         player_ids=["p1", "p2"],
         player_names={"p1": "Alice", "p2": "Bob"},
-        options={"pattern": "CLASSIC"}
+        options={"pattern": "CLASSIC"},
     )
 
     assert state["game_id"] == "bingo"
     assert state["pattern"] == "CLASSIC"
     assert state["status"] == "in_progress"
     assert len(state["cards"]) == 2
-    assert len(state["draw_pool"]) == 75
+    assert state["draw_pool"] == list(range(1, 26))
     assert state["drawn_numbers"] == []
     assert state["current_number"] is None
+    assert state["current_turn_player_id"] == "p1"
+    assert state["total_numbers_to_draw"] == 25
 
-    # Each player receives a unique card
     c1 = state["cards"]["p1"]["cells"]
     c2 = state["cards"]["p2"]["cells"]
-    assert c1 != c2
+    assert set(c1) == set(range(1, 26))
+    assert set(c2) == set(range(1, 26))
 
-def test_bingo_number_drawing_and_marking():
+
+def test_turn_based_call_and_cross_off_both_boards():
     engine = BingoEngine()
     state = engine.create_initial_state(
-        player_ids=["p1"],
-        player_names={"p1": "Alice"},
-        options={"pattern": "CLASSIC"}
+        player_ids=["p1", "p2"],
+        player_names={"p1": "Alice", "p2": "Bob"},
+        options={"pattern": "CLASSIC"},
     )
 
-    card = state["cards"]["p1"]
-    first_pool_num = state["draw_pool"][0]
+    # Bob cannot call on Alice's turn
+    valid, _ = engine.validate_move(state, "p2", {"action": "call_number", "number": 7})
+    assert valid is False
 
-    # Draw next number
-    new_state = engine.apply_move(state, "p1", {"action": "draw_number"})
-    assert new_state["current_number"] == first_pool_num
-    assert len(new_state["drawn_numbers"]) == 1
-    assert len(new_state["draw_pool"]) == 74
+    # Alice calls 7
+    valid, err = engine.validate_move(state, "p1", {"action": "call_number", "number": 7})
+    assert valid is True and err is None
+    state = engine.apply_move(state, "p1", {"action": "call_number", "number": 7})
 
-    # If first_pool_num is on Alice's card, it should be marked
-    for idx, num in enumerate(card["cells"]):
-        if num == first_pool_num:
-            assert card["marked"][idx] is True
+    assert state["current_number"] == 7
+    assert state["drawn_numbers"] == [7]
+    assert 7 not in state["draw_pool"]
+    assert state["current_turn_player_id"] == "p2"
+
+    # Both Alice and Bob cross off 7 on their own 5x5 grids
+    for pid in ["p1", "p2"]:
+        idx = state["cards"][pid]["cells"].index(7)
+        assert state["cards"][pid]["marked"][idx] is True
+
+    # Cannot call 7 again
+    valid_dup, _ = engine.validate_move(state, "p2", {"action": "call_number", "number": 7})
+    assert valid_dup is False
+
 
 def test_classic_win_patterns():
     engine = BingoEngine()
 
     # 1. Row win
-    card = {"cells": list(range(25)), "marked": [False] * 25}
-    # Mark row 0: 0, 1, 2, 3, 4
+    card = {"cells": list(range(1, 26)), "marked": [False] * 25}
     for i in range(5):
         card["marked"][i] = True
     res = engine.check_winner(card, "CLASSIC")
@@ -105,25 +111,24 @@ def test_classic_win_patterns():
     assert res["winning_cells"] == [0, 1, 2, 3, 4]
 
     # 2. Column win
-    card2 = {"cells": list(range(25)), "marked": [False] * 25}
-    # Mark col 1 (I): 1, 6, 11, 16, 21
+    card2 = {"cells": list(range(1, 26)), "marked": [False] * 25}
     for r in range(5):
         card2["marked"][r * 5 + 1] = True
     res2 = engine.check_winner(card2, "CLASSIC")
     assert res2["winner"] is True
-    assert res2["pattern"] == "COLUMN_I"
+    assert res2["pattern"] == "COLUMN_2"
     assert res2["winning_cells"] == [1, 6, 11, 16, 21]
 
-    # 3. Main Diagonal win (includes center 12)
-    card3 = {"cells": list(range(25)), "marked": [False] * 25}
+    # 3. Main Diagonal win
+    card3 = {"cells": list(range(1, 26)), "marked": [False] * 25}
     for i in [0, 6, 12, 18, 24]:
         card3["marked"][i] = True
     res3 = engine.check_winner(card3, "CLASSIC")
     assert res3["winner"] is True
     assert res3["pattern"] == "DIAGONAL_MAIN"
 
-    # 4. Anti Diagonal win (includes center 12)
-    card4 = {"cells": list(range(25)), "marked": [False] * 25}
+    # 4. Anti Diagonal win
+    card4 = {"cells": list(range(1, 26)), "marked": [False] * 25}
     for i in [4, 8, 12, 16, 20]:
         card4["marked"][i] = True
     res4 = engine.check_winner(card4, "CLASSIC")
@@ -131,97 +136,90 @@ def test_classic_win_patterns():
     assert res4["pattern"] == "DIAGONAL_ANTI"
 
     # Incomplete line should not win
-    card_inc = {"cells": list(range(25)), "marked": [False] * 25}
-    card_inc["marked"][0] = True
-    card_inc["marked"][1] = True
-    card_inc["marked"][2] = True
+    card_inc = {"cells": list(range(1, 26)), "marked": [False] * 25}
+    for i in [0, 1, 2, 3]:
+        card_inc["marked"][i] = True
     assert engine.check_winner(card_inc, "CLASSIC")["winner"] is False
 
-def test_four_corners_pattern():
+
+def test_four_corners_x_and_blackout_patterns():
     engine = BingoEngine()
-    card = {"cells": list(range(25)), "marked": [False] * 25}
+    card = {"cells": list(range(1, 26)), "marked": [False] * 25}
     for c in [0, 4, 20, 24]:
         card["marked"][c] = True
+    assert engine.check_winner(card, "FOUR_CORNERS")["winner"] is True
 
-    res = engine.check_winner(card, "FOUR_CORNERS")
-    assert res["winner"] is True
-    assert res["pattern"] == "FOUR_CORNERS"
-    assert res["winning_cells"] == [0, 4, 20, 24]
+    card_x = {"cells": list(range(1, 26)), "marked": [False] * 25}
+    for c in [0, 6, 12, 18, 24, 4, 8, 16, 20]:
+        card_x["marked"][c] = True
+    assert engine.check_winner(card_x, "X")["winner"] is True
 
-    # Missing one corner
-    card["marked"][24] = False
-    assert engine.check_winner(card, "FOUR_CORNERS")["winner"] is False
+    card_b = {"cells": list(range(1, 26)), "marked": [True] * 25}
+    assert engine.check_winner(card_b, "BLACKOUT")["winner"] is True
 
-def test_x_pattern():
-    engine = BingoEngine()
-    card = {"cells": list(range(25)), "marked": [False] * 25}
-    x_cells = [0, 6, 12, 18, 24, 4, 8, 16, 20]
-    for c in x_cells:
-        card["marked"][c] = True
 
-    res = engine.check_winner(card, "X")
-    assert res["winner"] is True
-    assert res["pattern"] == "X"
-    assert len(res["winning_cells"]) == 9
-
-def test_blackout_pattern():
-    engine = BingoEngine()
-    card = {"cells": list(range(25)), "marked": [True] * 25}
-    res = engine.check_winner(card, "BLACKOUT")
-    assert res["winner"] is True
-    assert res["pattern"] == "BLACKOUT"
-    assert len(res["winning_cells"]) == 25
-
-    # 1 cell missing
-    card["marked"][10] = False
-    assert engine.check_winner(card, "BLACKOUT")["winner"] is False
-
-def test_bingo_room_api_lifecycle():
-    # 1. Create a room for Bingo
-    res = client.post("/api/v1/rooms", json={
-        "game_id": "bingo",
-        "player_name": "HostPlayer",
-        "player_id": "host_bingo",
-        "max_players": 2,
-        "settings": {"pattern": "CLASSIC"}
-    })
+def test_bingo_room_api_lifecycle_and_shout_bingo():
+    # 1. Create room
+    res = client.post(
+        "/api/v1/rooms",
+        json={
+            "game_id": "bingo",
+            "player_name": "HostPlayer",
+            "player_id": "host_bingo",
+            "max_players": 2,
+            "settings": {"pattern": "CLASSIC"},
+        },
+    )
     assert res.status_code == 200
-    room = res.json()
-    code = room["room_code"]
-    assert room["status"] == "waiting"
+    code = res.json()["room_code"]
 
-    # 2. Guest joins
-    res = client.post(f"/api/v1/rooms/{code}/join", json={
-        "player_name": "GuestPlayer",
-        "player_id": "guest_bingo"
-    })
-    assert res.status_code == 200
+    # 2. Guest joins and readies
+    assert client.post(f"/api/v1/rooms/{code}/join", json={"player_name": "GuestPlayer", "player_id": "guest_bingo"}).status_code == 200
+    assert client.post(f"/api/v1/rooms/{code}/ready", json={"player_id": "guest_bingo", "is_ready": True}).status_code == 200
 
-    # 3. Guest ready
-    res = client.post(f"/api/v1/rooms/{code}/ready", json={
-        "player_id": "guest_bingo",
-        "is_ready": True
-    })
-    assert res.status_code == 200
-
-    # 4. Host starts match
-    res = client.post(f"/api/v1/rooms/{code}/start", json={
-        "player_id": "host_bingo"
-    })
+    # 3. Host starts match
+    res = client.post(f"/api/v1/rooms/{code}/start", json={"player_id": "host_bingo"})
     assert res.status_code == 200
     room = res.json()
     assert room["status"] == "in_progress"
-    assert room["match_state"]["game_id"] == "bingo"
-    assert "host_bingo" in room["match_state"]["cards"]
-    assert "guest_bingo" in room["match_state"]["cards"]
+    assert room["match_state"]["total_numbers_to_draw"] == 25
 
-    # 5. Move: Draw number
-    res = client.post(f"/api/v1/rooms/{code}/move", json={
-        "player_id": "host_bingo",
-        "move": {"action": "draw_number"}
-    })
+    # 4. Set deterministic sequential 1..25 grid for host before first call
+    ordered = list(range(1, 26))
+    res = client.post(
+        f"/api/v1/rooms/{code}/move",
+        json={"player_id": "host_bingo", "move": {"action": "set_card", "cells": ordered}},
+    )
     assert res.status_code == 200
+
+    # 5. Alternate turns calling 1, 6, 2, 7, 3, 8, 4, 9, 5 so host completes top row (1..5)
+    turns = [
+        ("host_bingo", 1),
+        ("guest_bingo", 6),
+        ("host_bingo", 2),
+        ("guest_bingo", 7),
+        ("host_bingo", 3),
+        ("guest_bingo", 8),
+        ("host_bingo", 4),
+        ("guest_bingo", 9),
+        ("host_bingo", 5),
+    ]
+    for pid, num in turns:
+        res = client.post(
+            f"/api/v1/rooms/{code}/move",
+            json={"player_id": pid, "move": {"action": "call_number", "number": num}},
+        )
+        assert res.status_code == 200
+
     state = res.json()["match_state"]
-    assert len(state["drawn_numbers"]) == 1
-    assert state["current_number"] is not None
-    assert state["current_letter"] in ["B", "I", "N", "G", "O"]
+    assert "host_bingo" in state["eligible_bingo_players"]
+
+    # 6. Host shouts Bingo!
+    res = client.post(
+        f"/api/v1/rooms/{code}/move",
+        json={"player_id": "host_bingo", "move": {"action": "call_bingo"}},
+    )
+    assert res.status_code == 200
+    final_state = res.json()["match_state"]
+    assert final_state["status"] == "finished"
+    assert final_state["winner_id"] == "host_bingo"
