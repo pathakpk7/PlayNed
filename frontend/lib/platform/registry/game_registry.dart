@@ -375,8 +375,16 @@ class PlayNedGameRegistry {
   ];
 
   static GameMetadata? getGame(String id) {
+    final normalized = switch (id.toLowerCase()) {
+      'higher_lower' || 'higher-or-lower' => 'higher_or_lower',
+      'ultimate-tic-tac-toe' => 'ultimate_tic_tac_toe',
+      'raja_mantri' => 'raja_mantri_chor_sipahi',
+      'bluff_cheat' => 'bluff',
+      'werewolf' => 'mafia',
+      _ => id,
+    };
     try {
-      return allGames.firstWhere((g) => g.id == id);
+      return allGames.firstWhere((g) => g.id == normalized);
     } catch (_) {
       return null;
     }

@@ -137,25 +137,28 @@ class _HigherOrLowerGamePageState extends ConsumerState<HigherOrLowerGamePage>
         return;
       }
 
-      final movePayload = {'direction': direction.toServerString()};
-      if (_wsChannel != null) {
-        _wsChannel!.sink.add(jsonEncode({
-          'type': 'MOVE',
-          'action': 'predict',
-          'move': movePayload,
-        }));
-      }
+      final movePayload = {
+        'action': 'predict',
+        'direction': direction.toServerString(),
+      };
 
-      final api = ref.read(platformApiServiceProvider);
-      api.submitMove(
-        roomCode: widget.roomCode!,
-        playerId: myPid,
-        move: movePayload,
-      ).then((room) {
+      try {
+        final api = ref.read(platformApiServiceProvider);
+        final room = await api.submitMove(
+          roomCode: widget.roomCode!,
+          playerId: myPid,
+          move: movePayload,
+        );
         if (mounted && room.matchState != null) {
           _applyBackendState(room.matchState!);
         }
-      }).catchError((_) {});
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text("Failed to submit prediction: $e")),
+          );
+        }
+      }
       return;
     }
 

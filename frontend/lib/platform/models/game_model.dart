@@ -81,6 +81,9 @@ class GameMetadata {
         return Icons.rotate_right;
       case 'waves':
         return Icons.waves;
+      case 'swap_vert':
+      case 'unfold_more':
+        return Icons.unfold_more;
       default:
         return Icons.sports_esports;
     }

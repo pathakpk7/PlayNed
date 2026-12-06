@@ -64,7 +64,7 @@ class _GameDetailPageState extends ConsumerState<GameDetailPage> {
     } else if (_game!.id == 'mafia' || _game!.id == 'werewolf') {
       _showMafiaModeSelector();
     } else if (_game!.id == 'higher_or_lower' || _game!.id == 'higher_lower') {
-      context.push('/games/higher_or_lower');
+      _showHigherOrLowerModeSelector();
     } else if (_game!.id == 'deepdive') {
       context.push('/games/deepdive/hub');
     }
@@ -1214,6 +1214,77 @@ class _GameDetailPageState extends ConsumerState<GameDetailPage> {
     );
   }
 
+  void _showHigherOrLowerModeSelector() {
+    showDialog(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: PlayNedTokens.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(PlayNedTokens.radiusLg),
+          side: const BorderSide(color: Color(0xFF6366F1), width: 1.5),
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: Padding(
+            padding: const EdgeInsets.all(PlayNedTokens.space24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Row(
+                        children: [
+                          const Icon(Icons.unfold_more, color: Color(0xFF6366F1), size: 22),
+                          const SizedBox(width: 10),
+                          Flexible(
+                            child: Text(
+                              "SELECT HIGHER OR LOWER MODE",
+                              overflow: TextOverflow.ellipsis,
+                              style: PlayNedTokens.gameTitle,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close, size: 18, color: PlayNedTokens.textSecondary),
+                      onPressed: () => Navigator.pop(ctx),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: PlayNedTokens.space16),
+                _buildModeTile(
+                  ctx: ctx,
+                  icon: Icons.smart_toy_outlined,
+                  title: "Solo vs Predictor AI",
+                  subtitle: "Challenge the probability bot across 20 rounds of number predictions",
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    context.push('/games/higher_or_lower/play?mode=ai');
+                  },
+                ),
+                const SizedBox(height: PlayNedTokens.space10),
+                _buildModeTile(
+                  ctx: ctx,
+                  icon: Icons.people_outline,
+                  title: "Pass & Play (Local 1v1)",
+                  subtitle: "Two players take turns predicting on the same device",
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    context.push('/games/higher_or_lower/play?mode=local');
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   void _showHangmanModeSelector() {
     showDialog(
       context: context,
@@ -1289,12 +1360,13 @@ class _GameDetailPageState extends ConsumerState<GameDetailPage> {
     required String subtitle,
     required VoidCallback onTap,
   }) {
-    return Container(
-      decoration: BoxDecoration(
-        color: PlayNedTokens.surfaceElevated,
+    return Material(
+      color: PlayNedTokens.surfaceElevated,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(PlayNedTokens.radiusMd),
-        border: Border.all(color: PlayNedTokens.borderSubtle),
+        side: const BorderSide(color: PlayNedTokens.borderSubtle),
       ),
+      clipBehavior: Clip.antiAlias,
       child: ListTile(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(PlayNedTokens.radiusMd)),
         leading: Icon(icon, color: PlayNedTokens.brandGold),

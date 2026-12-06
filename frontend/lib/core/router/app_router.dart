@@ -444,7 +444,7 @@ final GoRouter appRouter = GoRouter(
 
     // Higher or Lower
     GoRoute(
-      path: '/games/higher_or_lower',
+      path: '/games/higher_or_lower/play',
       builder: (context, state) {
         final mode = state.uri.queryParameters['mode'] ?? 'ai';
         final room = state.uri.queryParameters['room'];
@@ -457,7 +457,7 @@ final GoRouter appRouter = GoRouter(
       },
     ),
     GoRoute(
-      path: '/games/higher_or_lower/play',
+      path: '/games/higher_lower/play',
       builder: (context, state) {
         final mode = state.uri.queryParameters['mode'] ?? 'ai';
         final room = state.uri.queryParameters['room'];
