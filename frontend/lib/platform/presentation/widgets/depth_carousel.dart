@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hangman_reimagined/platform/theme/playned_design_tokens.dart';
@@ -82,6 +83,9 @@ class _DepthCarouselState<T> extends State<DepthCarousel<T>>
   bool _isHovered = false;
   bool _isFocused = false;
   Timer? _autoTimer;
+  Timer? _wheelSnapTimer;
+  double _wheelTarget = 0.0;
+  bool _wheelActive = false;
 
   @override
   void initState() {
@@ -130,6 +134,7 @@ class _DepthCarouselState<T> extends State<DepthCarousel<T>>
   @override
   void dispose() {
     _autoTimer?.cancel();
+    _wheelSnapTimer?.cancel();
     _controller.dispose();
     super.dispose();
   }
@@ -147,6 +152,9 @@ class _DepthCarouselState<T> extends State<DepthCarousel<T>>
   }
 
   void _tweenTo(double target, {bool animate = true}) {
+    _wheelSnapTimer?.cancel();
+    _wheelActive = false;
+    _controller.duration = widget.duration;
     _controller.stop();
     if (!animate) {
       final n = widget.items.length;
@@ -162,6 +170,42 @@ class _DepthCarouselState<T> extends State<DepthCarousel<T>>
     _controller
       ..reset()
       ..forward();
+  }
+
+  void _handleWheelDelta(double rawDelta, double stepPx, int count) {
+    if (count <= 1 || stepPx <= 0 || rawDelta.abs() < 0.05) return;
+    _dragStartPos = null;
+    if (!_wheelActive) {
+      _wheelTarget = _pos;
+      _wheelActive = true;
+    }
+    _wheelTarget += rawDelta / stepPx;
+
+    _controller.stop();
+    _controller.duration = const Duration(milliseconds: 170);
+    _posAnim = Tween<double>(begin: _pos, end: _wheelTarget).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic),
+    );
+    _controller
+      ..reset()
+      ..forward();
+
+    final idx = widget.loop
+        ? ((_wheelTarget.round() % count) + count) % count
+        : _wheelTarget.round().clamp(0, count - 1);
+    if (idx != _active) {
+      setState(() => _active = idx);
+      widget.onChange?.call(idx, widget.items[idx]);
+    }
+
+    _wheelSnapTimer?.cancel();
+    _wheelSnapTimer = Timer(const Duration(milliseconds: 220), () {
+      if (mounted && _wheelActive && _dragStartPos == null) {
+        final targetIdx = _wheelTarget.round();
+        _wheelActive = false;
+        setFocus(targetIdx, animate: true);
+      }
+    });
   }
 
   void setFocus(int rawIndex, {bool animate = true}) {
@@ -243,39 +287,93 @@ class _DepthCarouselState<T> extends State<DepthCarousel<T>>
             return KeyEventResult.ignored;
           },
           child: MouseRegion(
-            cursor: count > 1 ? SystemMouseCursors.grab : SystemMouseCursors.basic,
+            cursor: count > 1
+                ? (_dragStartPos != null
+                    ? SystemMouseCursors.grabbing
+                    : SystemMouseCursors.grab)
+                : SystemMouseCursors.basic,
             onEnter: (_) => _isHovered = true,
             onExit: (_) => _isHovered = false,
-            child: GestureDetector(
-              behavior: HitTestBehavior.translucent,
-              onHorizontalDragStart: count > 1
-                  ? (_) {
-                      _controller.stop();
-                      _dragStartPos = _pos;
+            child: Listener(
+              behavior: HitTestBehavior.opaque,
+              onPointerSignal: count > 1
+                  ? (event) {
+                      if (event is PointerScrollEvent) {
+                        final dx = event.scrollDelta.dx;
+                        final dy = event.scrollDelta.dy;
+                        final signed = dx.abs() >= dy.abs() ? dx : dy;
+                        if (signed.abs() < 0.05) return;
+                        GestureBinding.instance.pointerSignalResolver.register(
+                          event,
+                          (resolved) {
+                            if (!mounted) return;
+                            final scroll = resolved as PointerScrollEvent;
+                            final sdx = scroll.scrollDelta.dx;
+                            final sdy = scroll.scrollDelta.dy;
+                            final delta =
+                                sdx.abs() >= sdy.abs() ? sdx : sdy;
+                            _handleWheelDelta(delta, stepPx, count);
+                          },
+                        );
+                      } else if (event is PointerScrollInertiaCancelEvent) {
+                        _wheelSnapTimer?.cancel();
+                        _wheelActive = false;
+                      }
                     }
                   : null,
-              onHorizontalDragUpdate: count > 1
-                  ? (details) {
-                      if (_dragStartPos == null) return;
+              onPointerPanZoomStart: count > 1
+                  ? (_) {
+                      _wheelSnapTimer?.cancel();
+                      _wheelActive = false;
+                      _controller.stop();
+                    }
+                  : null,
+              onPointerPanZoomUpdate: count > 1
+                  ? (event) {
+                      final dx = event.localPanDelta.dx;
+                      final dy = event.localPanDelta.dy;
+                      final pan = dx.abs() >= dy.abs() ? -dx : -dy;
+                      if (pan.abs() < 0.05) return;
                       setState(() {
-                        _pos = _pos - (details.delta.dx / stepPx);
+                        _pos = _pos + (pan / stepPx);
                       });
                     }
                   : null,
-              onHorizontalDragEnd: count > 1
-                  ? (details) {
-                      _dragStartPos = null;
-                      final vx = details.velocity.pixelsPerSecond.dx / 1000.0;
-                      final projected = _pos - (vx * 180) / stepPx;
-                      setFocus(projected.round(), animate: true);
-                    }
+              onPointerPanZoomEnd: count > 1
+                  ? (_) => setFocus(_pos.round(), animate: true)
                   : null,
-              onHorizontalDragCancel: () {
-                if (_dragStartPos != null) {
-                  _dragStartPos = null;
-                  setFocus(_pos.round(), animate: true);
-                }
-              },
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onHorizontalDragStart: count > 1
+                    ? (_) {
+                        _wheelSnapTimer?.cancel();
+                        _wheelActive = false;
+                        _controller.stop();
+                        setState(() => _dragStartPos = _pos);
+                      }
+                    : null,
+                onHorizontalDragUpdate: count > 1
+                    ? (details) {
+                        if (_dragStartPos == null) return;
+                        setState(() {
+                          _pos = _pos - (details.delta.dx / stepPx);
+                        });
+                      }
+                    : null,
+                onHorizontalDragEnd: count > 1
+                    ? (details) {
+                        _dragStartPos = null;
+                        final vx = details.velocity.pixelsPerSecond.dx / 1000.0;
+                        final projected = _pos - (vx * 180) / stepPx;
+                        setFocus(projected.round(), animate: true);
+                      }
+                    : null,
+                onHorizontalDragCancel: () {
+                  if (_dragStartPos != null) {
+                    _dragStartPos = null;
+                    setFocus(_pos.round(), animate: true);
+                  }
+                },
               child: Semantics(
                 label: 'Depth carousel',
                 child: SizedBox(
@@ -443,6 +541,7 @@ class _DepthCarouselState<T> extends State<DepthCarousel<T>>
                   ),
                 ),
               ),
+            ),
             ),
           ),
         );

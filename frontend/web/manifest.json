@@ -1,7 +1,7 @@
 {
-    "name": "PlayNed — Tactile Multiplayer Game Platform",
+    "name": "PlayNed — Tactile Multiplayer Game Arcade",
     "short_name": "PlayNed",
-    "start_url": ".",
+    "start_url": "/?mode=app",
     "display": "standalone",
     "background_color": "#101630",
     "theme_color": "#FFB703",

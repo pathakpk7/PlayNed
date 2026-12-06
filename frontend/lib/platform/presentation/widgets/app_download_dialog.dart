@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:hangman_reimagined/platform/theme/playned_design_tokens.dart';
 import '../../services/app_download_service.dart';
@@ -105,15 +106,15 @@ class _AppDownloadDialogState extends State<AppDownloadDialog> {
                             style: PlayNedTokens.gameTitle.copyWith(fontSize: 22),
                           ),
                           Text(
-                            'Take all 15+ games offline & fullscreen on your device',
+                            'Opens a dedicated game-only arcade launcher on your device',
                             style: PlayNedTokens.bodyMuted.copyWith(fontSize: 12.5),
                           ),
                         ],
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.close_rounded,
-                          color: PlayNedTokens.textSecondary),
+                      icon: const PlayNedGlyph(PlayNedIconType.close,
+                          size: 18, color: PlayNedTokens.textSecondary),
                       onPressed: () => Navigator.of(context).pop(),
                     ),
                   ],
@@ -308,14 +309,14 @@ class _AppDownloadDialogState extends State<AppDownloadDialog> {
                 const SizedBox(height: PlayNedTokens.space16),
 
                 // Peak-End Celebratory Feedback once triggered!
-                if (_installedOrDownloaded) ...[
+                    if (_installedOrDownloaded) ...[
                   PeakEndCelebrationCard(
                     title: _usedNativePwa
                         ? 'PlayNed Installed on Your Device!'
                         : 'PlayNed App Pack Ready!',
                     subtitle: _usedNativePwa
-                        ? 'Look for the PlayNed icon on your Home Screen or App Launcher.'
-                        : 'Follow the 3 quick steps above to add PlayNed directly onto your device.',
+                        ? 'Launch PlayNed from your Home Screen for the dedicated game-only arcade mode.'
+                        : 'Follow the 3 quick steps above, or preview the Game-Only App Launcher right now.',
                     glyph: PlayNedIconType.celebrate,
                     accent: PlayNedTokens.sageGreen,
                   )
@@ -327,6 +328,17 @@ class _AppDownloadDialogState extends State<AppDownloadDialog> {
                         curve: PlayNedTokens.animOvershoot,
                       )
                       .fadeIn(duration: PlayNedTokens.animMicro),
+                  const SizedBox(height: PlayNedTokens.space12),
+                  PlayNedButton(
+                    label: 'Open Game-Only App Launcher',
+                    glyph: PlayNedIconType.play,
+                    variant: PlayNedButtonVariant.outlined,
+                    customAccent: PlayNedTokens.brandElectric,
+                    onPressed: () {
+                      Navigator.of(context).pop();
+                      context.go('/app');
+                    },
+                  ),
                   const SizedBox(height: PlayNedTokens.space16),
                 ],
 
@@ -347,7 +359,7 @@ class _AppDownloadDialogState extends State<AppDownloadDialog> {
                         label: _installedOrDownloaded
                             ? 'Download Again'
                             : 'Install / Get App',
-                        icon: Icons.download_for_offline_rounded,
+                        glyph: PlayNedIconType.downloadApp,
                         variant: PlayNedButtonVariant.primary,
                         customAccent: PlayNedTokens.brandGold,
                         isLoading: _isProcessing,

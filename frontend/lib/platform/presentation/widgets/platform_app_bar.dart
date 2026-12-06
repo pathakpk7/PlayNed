@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:hangman_reimagined/features/auth/presentation/providers/auth_provider.dart';
 import 'package:hangman_reimagined/platform/theme/playned_design_tokens.dart';
+import '../../services/app_mode_service.dart';
 import 'app_download_dialog.dart';
 import 'playned_components.dart';
 import 'playned_glyph.dart';
@@ -14,6 +15,7 @@ import 'playned_motion_primitives.dart';
 class PlatformAppBar extends ConsumerWidget implements PreferredSizeWidget {
   final String? title;
   final bool showHomeButton;
+  final bool? isAppMode;
   final VoidCallback? onGamesClick;
   final VoidCallback? onAboutClick;
   final VoidCallback? onDownloadClick;
@@ -23,11 +25,14 @@ class PlatformAppBar extends ConsumerWidget implements PreferredSizeWidget {
     super.key,
     this.title,
     this.showHomeButton = true,
+    this.isAppMode,
     this.onGamesClick,
     this.onAboutClick,
     this.onDownloadClick,
     this.actions,
   });
+
+  bool get _effectiveAppMode => isAppMode ?? AppModeService.isStandaloneApp;
 
   @override
   Size get preferredSize => const Size.fromHeight(76);
@@ -98,26 +103,28 @@ class PlatformAppBar extends ConsumerWidget implements PreferredSizeWidget {
                     }
                   },
                 ),
-                _MobileMenuTile(
-                  glyph: PlayNedIconType.aboutSpark,
-                  title: "About PlayNed",
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    if (onAboutClick != null) {
-                      onAboutClick!();
-                    } else {
-                      context.go('/');
-                    }
-                  },
-                ),
-                _MobileMenuTile(
-                  glyph: PlayNedIconType.downloadApp,
-                  title: "Download App",
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    _openDownloadModal(context);
-                  },
-                ),
+                if (!_effectiveAppMode) ...[
+                  _MobileMenuTile(
+                    glyph: PlayNedIconType.aboutSpark,
+                    title: "About PlayNed",
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      if (onAboutClick != null) {
+                        onAboutClick!();
+                      } else {
+                        context.go('/');
+                      }
+                    },
+                  ),
+                  _MobileMenuTile(
+                    glyph: PlayNedIconType.downloadApp,
+                    title: "Get App",
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _openDownloadModal(context);
+                    },
+                  ),
+                ],
                 _MobileMenuTile(
                   glyph: PlayNedIconType.joinDoor,
                   title: "Join match",
@@ -245,11 +252,12 @@ class PlatformAppBar extends ConsumerWidget implements PreferredSizeWidget {
                                       glyph: PlayNedIconType.browseGrid,
                                       onPressed: onGamesClick ?? () => context.go('/'),
                                     ),
-                                    _NavTextButton(
-                                      label: "About",
-                                      glyph: PlayNedIconType.aboutSpark,
-                                      onPressed: onAboutClick ?? () => context.go('/'),
-                                    ),
+                                    if (!_effectiveAppMode)
+                                      _NavTextButton(
+                                        label: "About",
+                                        glyph: PlayNedIconType.aboutSpark,
+                                        onPressed: onAboutClick ?? () => context.go('/'),
+                                      ),
                                     _NavTextButton(
                                       label: "Join match",
                                       glyph: PlayNedIconType.joinDoor,
@@ -269,41 +277,43 @@ class PlatformAppBar extends ConsumerWidget implements PreferredSizeWidget {
                         const SizedBox(width: 8),
                       ],
                       if (isDesktop) ...[
-                        // Von Restorff Effect: Claymorphic Download App Button
-                        ClayTactileSurface(
-                          onTap: () => _openDownloadModal(context),
-                          hoverLift: 2,
-                          hoverScale: 1.03,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                            decoration: PlayNedTokens.clayDecoration(
-                              color: PlayNedTokens.brandGold,
-                              accentRim: PlayNedTokens.brandGoldBright,
-                              radius: PlayNedTokens.radiusPill,
-                              depth: 3,
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const PlayNedGlyph(
-                                  PlayNedIconType.downloadApp,
-                                  size: 16,
-                                  color: PlayNedTokens.textInverse,
-                                ),
-                                const SizedBox(width: 7),
-                                Text(
-                                  "Get App",
-                                  style: GoogleFonts.fredoka(
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w700,
+                        if (!_effectiveAppMode) ...[
+                          // Single unobtrusive Get App action in Website Navbar
+                          ClayTactileSurface(
+                            onTap: () => _openDownloadModal(context),
+                            hoverLift: 2,
+                            hoverScale: 1.03,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                              decoration: PlayNedTokens.clayDecoration(
+                                color: PlayNedTokens.brandGold,
+                                accentRim: PlayNedTokens.brandGoldBright,
+                                radius: PlayNedTokens.radiusPill,
+                                depth: 3,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const PlayNedGlyph(
+                                    PlayNedIconType.downloadApp,
+                                    size: 16,
                                     color: PlayNedTokens.textInverse,
                                   ),
-                                ),
-                              ],
+                                  const SizedBox(width: 7),
+                                  Text(
+                                    "Get App",
+                                    style: GoogleFonts.fredoka(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: PlayNedTokens.textInverse,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 10),
+                          const SizedBox(width: 10),
+                        ],
                         ClayTactileSurface(
                           onTap: () {
                             if (authState.isLoggedIn) {
@@ -357,12 +367,13 @@ class PlatformAppBar extends ConsumerWidget implements PreferredSizeWidget {
                           onPressed: () => context.push('/settings'),
                         ),
                       ] else ...[
-                        IconButton(
-                          icon: const PlayNedGlyph(PlayNedIconType.downloadApp,
-                              size: 20, color: PlayNedTokens.brandGold),
-                          tooltip: "Download App",
-                          onPressed: () => _openDownloadModal(context),
-                        ),
+                        if (!_effectiveAppMode)
+                          IconButton(
+                            icon: const PlayNedGlyph(PlayNedIconType.downloadApp,
+                                size: 20, color: PlayNedTokens.brandGold),
+                            tooltip: "Get App",
+                            onPressed: () => _openDownloadModal(context),
+                          ),
                         IconButton(
                           icon: const PlayNedGlyph(PlayNedIconType.joinDoor,
                               size: 20, color: PlayNedTokens.brandElectric),

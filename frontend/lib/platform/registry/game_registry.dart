@@ -375,6 +375,72 @@ class PlayNedGameRegistry {
     ),
   ];
 
+  static const List<String> categories = [
+    'All',
+    'Trivia',
+    'Board',
+    'Strategy',
+    'Word & Puzzle',
+    'Sports',
+    'Casual',
+    'Party',
+  ];
+
+  static List<GameMetadata> filterGames(
+    List<GameMetadata> games,
+    String selectedCategory, {
+    String query = '',
+  }) {
+    final trimmedQuery = query.trim().toLowerCase();
+    return games.where((g) {
+      if (trimmedQuery.isNotEmpty) {
+        final haystack =
+            '${g.name} ${g.tagline} ${g.category} ${g.id}'.toLowerCase();
+        if (!haystack.contains(trimmedQuery)) return false;
+      }
+      if (selectedCategory == 'All') return true;
+      final cat = g.category.toLowerCase();
+      switch (selectedCategory) {
+        case 'Trivia':
+          return cat.contains('trivia') || g.id == 'deepdive';
+        case 'Board':
+          return cat.contains('board') ||
+              g.id == 'quoridor' ||
+              g.id == 'pentago' ||
+              g.id == 'dots_and_boxes' ||
+              g.id == 'reversi';
+        case 'Strategy':
+          return cat.contains('strat') ||
+              g.id == 'quoridor' ||
+              g.id == 'pentago' ||
+              g.id == 'cricket' ||
+              g.id == 'ultimate_tic_tac_toe' ||
+              g.id == 'deepdive';
+        case 'Word & Puzzle':
+          return cat.contains('word') ||
+              cat.contains('puzzle') ||
+              g.id == 'hangman';
+        case 'Sports':
+          return cat.contains('sport') || g.id == 'cricket';
+        case 'Casual':
+          return cat.contains('casual') ||
+              g.id == 'shut_the_box' ||
+              g.id == 'dots_and_boxes' ||
+              g.id == 'bingo' ||
+              g.id == 'higher_or_lower';
+        case 'Party':
+          return cat.contains('party') ||
+              cat.contains('social') ||
+              g.id == 'bluff' ||
+              g.id == 'spyfall' ||
+              g.id == 'mafia' ||
+              g.id == 'raja_mantri_chor_sipahi';
+        default:
+          return cat.contains(selectedCategory.toLowerCase());
+      }
+    }).toList();
+  }
+
   static GameMetadata? getGame(String id) {
     final normalized = switch (id.toLowerCase()) {
       'higher_lower' || 'higher-or-lower' => 'higher_or_lower',

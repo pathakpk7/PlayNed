@@ -1,7 +1,9 @@
 import 'package:go_router/go_router.dart';
+import '../../platform/presentation/pages/arcade_app_shell_page.dart';
 import '../../platform/presentation/pages/platform_home_page.dart';
 import '../../platform/presentation/pages/game_detail_page.dart';
 import '../../platform/presentation/pages/platform_room_lobby_page.dart';
+import '../../platform/services/app_mode_service.dart';
 import '../../games/dots_and_boxes/presentation/pages/dots_and_boxes_game_page.dart';
 import '../../games/quoridor/presentation/pages/quoridor_game_page.dart';
 import '../../games/pentago/presentation/pages/pentago_game_page.dart';
@@ -44,10 +46,18 @@ import '../../features/auth/presentation/pages/auth_page.dart';
 final GoRouter appRouter = GoRouter(
   initialLocation: '/',
   routes: [
-    // PlayNed Platform Hub
+    // PlayNed Platform Hub (Website mode) / Standalone Game Launcher (App mode)
     GoRoute(
       path: '/',
-      builder: (context, state) => const PlatformHomePage(),
+      builder: (context, state) {
+        final isApp = AppModeService.isStandaloneApp ||
+            state.uri.queryParameters['mode'] == 'app';
+        return isApp ? const ArcadeAppShellPage() : const PlatformHomePage();
+      },
+    ),
+    GoRoute(
+      path: '/app',
+      builder: (context, state) => const ArcadeAppShellPage(),
     ),
     GoRoute(
       path: '/games/:gameId',

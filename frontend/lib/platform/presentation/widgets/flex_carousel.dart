@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -194,6 +195,9 @@ class _FlexCarouselState<T> extends State<FlexCarousel<T>>
   bool _focused = false;
   Offset _pointerRel = Offset.zero;
   Timer? _autoTimer;
+  Timer? _wheelSnapTimer;
+  double _wheelTarget = 0.0;
+  bool _wheelActive = false;
 
   double _wrap(double value, double size) {
     if (size <= 0) return value;
@@ -290,6 +294,7 @@ class _FlexCarouselState<T> extends State<FlexCarousel<T>>
   @override
   void dispose() {
     _autoTimer?.cancel();
+    _wheelSnapTimer?.cancel();
     _posController.dispose();
     _introController.dispose();
     _focusController.dispose();
@@ -343,6 +348,9 @@ class _FlexCarouselState<T> extends State<FlexCarousel<T>>
     final n = widget.items.length;
     if (n == 0 || stride <= 0) return;
 
+    _wheelSnapTimer?.cancel();
+    _wheelActive = false;
+
     final idx = ((targetIndex % n) + n) % n;
     final totalSpan = n * stride;
     final targetPx = idx * stride;
@@ -350,6 +358,7 @@ class _FlexCarouselState<T> extends State<FlexCarousel<T>>
     final goal = _pos + delta;
 
     _posController.stop();
+    _posController.duration = const Duration(milliseconds: 520);
     _posAnim = Tween<double>(begin: _pos, end: goal).animate(
       CurvedAnimation(parent: _posController, curve: Curves.easeOutCubic),
     );
@@ -365,6 +374,65 @@ class _FlexCarouselState<T> extends State<FlexCarousel<T>>
       setState(() => _active = idx);
       widget.onChange?.call(idx, widget.items[idx]);
     }
+  }
+
+  void _snapToNearest(double stride, double totalLoop, int count) {
+    final refPos = _wheelActive ? _wheelTarget : _pos;
+    _wheelActive = false;
+    int landingIdx = 0;
+    double landingDist = double.infinity;
+    for (int i = 0; i < count; i++) {
+      final d = _wrap(i * stride - refPos, totalLoop).abs();
+      if (d < landingDist) {
+        landingDist = d;
+        landingIdx = i;
+      }
+    }
+    _goToIndex(landingIdx, stride);
+  }
+
+  void _handleWheelDelta(double rawDelta, double stride, double totalLoop, int count) {
+    if (count <= 1 || stride <= 0 || rawDelta.abs() < 0.05) return;
+    _skipIntro();
+    _closeFocus();
+    _dragStartPos = null;
+
+    if (!_wheelActive) {
+      _wheelTarget = _pos;
+      _wheelActive = true;
+    }
+    _wheelTarget += rawDelta * 1.25;
+
+    _posController.stop();
+    _posController.duration = const Duration(milliseconds: 170);
+    _posAnim = Tween<double>(begin: _pos, end: _wheelTarget).animate(
+      CurvedAnimation(parent: _posController, curve: Curves.easeOutCubic),
+    );
+    _posController
+      ..reset()
+      ..forward();
+
+    // Update active index immediately when crossing card midpoints
+    int nearestIdx = _active;
+    double bestDist = double.infinity;
+    for (int i = 0; i < count; i++) {
+      final d = _wrap(i * stride - _wheelTarget, totalLoop).abs();
+      if (d < bestDist) {
+        bestDist = d;
+        nearestIdx = i;
+      }
+    }
+    if (nearestIdx != _active) {
+      setState(() => _active = nearestIdx);
+      widget.onChange?.call(nearestIdx, widget.items[nearestIdx]);
+    }
+
+    _wheelSnapTimer?.cancel();
+    _wheelSnapTimer = Timer(const Duration(milliseconds: 220), () {
+      if (mounted && _wheelActive && _dragStartPos == null) {
+        _snapToNearest(stride, totalLoop, count);
+      }
+    });
   }
 
   void _stepBy(int delta) {
@@ -557,7 +625,9 @@ class _FlexCarouselState<T> extends State<FlexCarousel<T>>
             return KeyEventResult.ignored;
           },
           child: MouseRegion(
-            cursor: SystemMouseCursors.grab,
+            cursor: _dragStartPos != null
+                ? SystemMouseCursors.grabbing
+                : SystemMouseCursors.grab,
             onEnter: (_) => _hovered = true,
             onExit: (_) => setState(() {
               _hovered = false;
@@ -573,48 +643,101 @@ class _FlexCarouselState<T> extends State<FlexCarousel<T>>
                 });
               }
             },
-            child: GestureDetector(
-              behavior: HitTestBehavior.translucent,
-              onHorizontalDragStart: count > 1
+            child: Listener(
+              behavior: HitTestBehavior.opaque,
+              onPointerSignal: count > 1
+                  ? (event) {
+                      if (event is PointerScrollEvent) {
+                        final dx = event.scrollDelta.dx;
+                        final dy = event.scrollDelta.dy;
+                        final signed = dx.abs() >= dy.abs() ? dx : dy;
+                        if (signed.abs() < 0.05) return;
+                        GestureBinding.instance.pointerSignalResolver.register(
+                          event,
+                          (resolved) {
+                            if (!mounted) return;
+                            final scroll = resolved as PointerScrollEvent;
+                            final sdx = scroll.scrollDelta.dx;
+                            final sdy = scroll.scrollDelta.dy;
+                            final delta =
+                                sdx.abs() >= sdy.abs() ? sdx : sdy;
+                            _handleWheelDelta(delta, stride, totalLoop, count);
+                          },
+                        );
+                      } else if (event is PointerScrollInertiaCancelEvent) {
+                        _wheelSnapTimer?.cancel();
+                        _wheelActive = false;
+                      }
+                    }
+                  : null,
+              onPointerPanZoomStart: count > 1
                   ? (_) {
                       _skipIntro();
                       _closeFocus();
+                      _wheelSnapTimer?.cancel();
+                      _wheelActive = false;
                       _posController.stop();
-                      _dragStartPos = _pos;
                     }
                   : null,
-              onHorizontalDragUpdate: count > 1
-                  ? (details) {
-                      if (_dragStartPos == null) return;
+              onPointerPanZoomUpdate: count > 1
+                  ? (event) {
+                      final dx = event.localPanDelta.dx;
+                      final dy = event.localPanDelta.dy;
+                      final pan = dx.abs() >= dy.abs() ? -dx : -dy;
+                      if (pan.abs() < 0.05) return;
                       setState(() {
-                        _pos -= details.delta.dx;
-                        _energy = (details.delta.dx.abs() / 28.0).clamp(0.0, 1.0);
+                        _pos += pan;
+                        _energy = (pan.abs() / 24.0).clamp(0.0, 1.0);
                       });
                     }
                   : null,
-              onHorizontalDragEnd: count > 1
-                  ? (details) {
-                      _dragStartPos = null;
-                      final vx = -details.velocity.pixelsPerSecond.dx;
-                      final projected = _pos + vx * 0.24;
-                      int landingIdx = 0;
-                      double landingDist = double.infinity;
-                      for (int i = 0; i < count; i++) {
-                        final d = _wrap(i * stride - projected, totalLoop).abs();
-                        if (d < landingDist) {
-                          landingDist = d;
-                          landingIdx = i;
-                        }
-                      }
-                      _goToIndex(landingIdx, stride);
-                    }
+              onPointerPanZoomEnd: count > 1
+                  ? (_) => _snapToNearest(stride, totalLoop, count)
                   : null,
-              onHorizontalDragCancel: () {
-                if (_dragStartPos != null) {
-                  _dragStartPos = null;
-                  _goToIndex(_active, stride);
-                }
-              },
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onHorizontalDragStart: count > 1
+                    ? (_) {
+                        _skipIntro();
+                        _closeFocus();
+                        _wheelSnapTimer?.cancel();
+                        _wheelActive = false;
+                        _posController.stop();
+                        setState(() => _dragStartPos = _pos);
+                      }
+                    : null,
+                onHorizontalDragUpdate: count > 1
+                    ? (details) {
+                        if (_dragStartPos == null) return;
+                        setState(() {
+                          _pos -= details.delta.dx;
+                          _energy = (details.delta.dx.abs() / 28.0).clamp(0.0, 1.0);
+                        });
+                      }
+                    : null,
+                onHorizontalDragEnd: count > 1
+                    ? (details) {
+                        _dragStartPos = null;
+                        final vx = -details.velocity.pixelsPerSecond.dx;
+                        final projected = _pos + vx * 0.24;
+                        int landingIdx = 0;
+                        double landingDist = double.infinity;
+                        for (int i = 0; i < count; i++) {
+                          final d = _wrap(i * stride - projected, totalLoop).abs();
+                          if (d < landingDist) {
+                            landingDist = d;
+                            landingIdx = i;
+                          }
+                        }
+                        _goToIndex(landingIdx, stride);
+                      }
+                    : null,
+                onHorizontalDragCancel: () {
+                  if (_dragStartPos != null) {
+                    _dragStartPos = null;
+                    _goToIndex(_active, stride);
+                  }
+                },
               child: Semantics(
                 label: 'Flex carousel',
                 child: SizedBox(
@@ -811,6 +934,7 @@ class _FlexCarouselState<T> extends State<FlexCarousel<T>>
                   ),
                 ),
               ),
+            ),
             ),
           ),
         );

@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -5,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:hangman_reimagined/core/router/app_router.dart';
 import 'package:hangman_reimagined/core/theme/app_theme.dart';
 import 'package:hangman_reimagined/platform/models/game_model.dart';
+import 'package:hangman_reimagined/platform/presentation/pages/arcade_app_shell_page.dart';
 import 'package:hangman_reimagined/platform/presentation/pages/game_detail_page.dart';
 import 'package:hangman_reimagined/platform/presentation/pages/platform_home_page.dart';
 import 'package:hangman_reimagined/platform/presentation/widgets/app_download_dialog.dart';
@@ -15,6 +17,7 @@ import 'package:hangman_reimagined/platform/presentation/widgets/playned_compone
 import 'package:hangman_reimagined/platform/presentation/widgets/playned_glyph.dart';
 import 'package:hangman_reimagined/platform/presentation/widgets/playned_motion_primitives.dart';
 import 'package:hangman_reimagined/platform/registry/game_registry.dart';
+import 'package:hangman_reimagined/platform/services/app_mode_service.dart';
 import 'package:hangman_reimagined/platform/services/play_frequency_service.dart';
 
 void main() {
@@ -42,8 +45,10 @@ void main() {
       expect(find.text('Your frequent picks'), findsOneWidget);
       expect(find.text('Quick play'), findsNothing);
       expect(find.text('About the PlayNed platform'), findsOneWidget);
-      expect(find.text('Download the PlayNed App'), findsOneWidget);
-      expect(find.text('Download App'), findsWidgets);
+      // Repetitive download sections/CTAs removed from scroll flow; single Get App stays in nav/footer
+      expect(find.text('Download the PlayNed App'), findsNothing);
+      expect(find.text('Download App'), findsNothing);
+      expect(find.text('Get App'), findsNWidgets(2));
       expect(find.byType(PlayNedGlyph), findsWidgets);
       expect(find.byType(FlexCarousel<GameMetadata>), findsOneWidget);
       expect(find.byType(DepthCarousel<GameMetadata>), findsNothing);
@@ -51,7 +56,25 @@ void main() {
       expect(find.byType(ClayTactileSurface), findsWidgets);
       expect(find.byTooltip('Next game'), findsOneWidget);
 
-      // Test navigating the FlexCarousel next arrow & switching to Grid view
+      // Test navigating the FlexCarousel via mouse wheel, card drag, arrow, and Grid toggle
+      final carouselFinder = find.byType(FlexCarousel<GameMetadata>);
+      await tester.ensureVisible(carouselFinder);
+      final center = tester.getCenter(carouselFinder);
+      final pointer = TestPointer(1, PointerDeviceKind.mouse);
+      await tester.sendEventToBinding(pointer.hover(center));
+      await tester.sendEventToBinding(pointer.scroll(const Offset(0, 260)));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+
+      final scrolledGameText = PlayNedGameRegistry.allGames[1].name;
+      expect(find.text('Open $scrolledGameText'), findsOneWidget);
+
+      // Drag horizontally directly across the carousel stage
+      await tester.drag(carouselFinder, const Offset(-320, 0));
+      await tester.pumpAndSettle();
+      final draggedGameText = PlayNedGameRegistry.allGames[2].name;
+      expect(find.text('Open $draggedGameText'), findsOneWidget);
+
       await tester.ensureVisible(find.byTooltip('Next game'));
       await tester.tap(find.byTooltip('Next game'));
       await tester.pumpAndSettle();
@@ -90,11 +113,48 @@ void main() {
 
       expect(find.byType(PlatformHomePage), findsOneWidget);
       expect(find.text('PLAYFUL 2D ARCADE'), findsOneWidget);
-      expect(find.text('Download the PlayNed App'), findsOneWidget);
+      expect(find.text('Download the PlayNed App'), findsNothing);
       expect(find.byType(DepthCarousel<GameMetadata>), findsOneWidget);
       expect(find.byType(FlexCarousel<GameMetadata>), findsNothing);
       expect(find.byTooltip('Next slide'), findsOneWidget);
       expect(find.text('Quick play'), findsNothing);
+    });
+
+    testWidgets('Standalone downloaded app launches directly into game-only ArcadeAppShellPage',
+        (tester) async {
+      AppModeService.debugOverrideStandaloneApp = true;
+      addTearDown(() => AppModeService.debugOverrideStandaloneApp = null);
+
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      appRouter.go('/');
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp.router(
+            theme: AppTheme.darkTheme,
+            routerConfig: appRouter,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ArcadeAppShellPage), findsOneWidget);
+      expect(find.byType(PlatformHomePage), findsNothing);
+      expect(find.text('Pick a game & play'), findsOneWidget);
+      expect(find.byType(PlayNedGameCard), findsNWidgets(PlayNedGameRegistry.allGames.length));
+
+      // Zero website marketing sections or download prompts inside the app
+      expect(find.text('PLAYFUL 2D ARCADE'), findsNothing);
+      expect(find.text('About the PlayNed platform'), findsNothing);
+      expect(find.text('Download the PlayNed App'), findsNothing);
+      expect(find.text('Get App'), findsNothing);
+
+      // Search filters games in-app cleanly
+      await tester.enterText(find.byType(TextField), 'Bingo');
+      await tester.pumpAndSettle();
+      expect(find.byType(PlayNedGameCard), findsOneWidget);
     });
 
     testWidgets('Category chip filters PlatformHomePage game cards', (tester) async {
