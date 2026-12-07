@@ -13,6 +13,7 @@ import '../widgets/platform_app_bar.dart';
 import '../widgets/playned_components.dart';
 import '../widgets/playned_glyph.dart';
 import '../widgets/playned_motion_primitives.dart';
+import '../widgets/release_center_dialog.dart';
 
 /// Dedicated Standalone App Home Screen (Game-Only Launcher).
 ///
@@ -108,6 +109,7 @@ class _ArcadeAppShellPageState extends ConsumerState<ArcadeAppShellPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    const PlayNedUpdateBanner(),
                     // Game-Only Launcher Header + Search + Room Actions
                     Container(
                       padding: const EdgeInsets.all(PlayNedTokens.space20),

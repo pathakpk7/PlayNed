@@ -44,11 +44,29 @@
       _playNedDeferredPrompt = null;
     });
 
+    let _playNedSwReg = null;
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('sw.js').catch(() => {});
+        navigator.serviceWorker.register('sw.js').then((reg) => {
+          _playNedSwReg = reg;
+        }).catch(() => {});
       });
     }
+
+    window.applyPlayNedSwUpdate = async function () {
+      try {
+        if (_playNedSwReg) {
+          await _playNedSwReg.update();
+          if (_playNedSwReg.waiting) {
+            _playNedSwReg.waiting.postMessage({ type: 'SKIP_WAITING' });
+          }
+        }
+        window.location.reload();
+        return true;
+      } catch (_) {
+        return false;
+      }
+    };
 
     window.getPlayNedInstallStatus = function () {
       const standalone =
@@ -72,6 +90,30 @@
         return true;
       }
       return false;
+    };
+
+    let _playNedAudioCtx = null;
+    window.playNedTone = function (freq, durationMs, wave, gainVal) {
+      try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        if (!_playNedAudioCtx) _playNedAudioCtx = new Ctx();
+        if (_playNedAudioCtx.state === 'suspended') {
+          _playNedAudioCtx.resume();
+        }
+        const osc = _playNedAudioCtx.createOscillator();
+        const g = _playNedAudioCtx.createGain();
+        osc.type = wave || 'sine';
+        osc.frequency.value = freq || 440;
+        const now = _playNedAudioCtx.currentTime;
+        const dur = (durationMs || 80) / 1000.0;
+        g.gain.setValueAtTime(gainVal || 0.14, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(g);
+        g.connect(_playNedAudioCtx.destination);
+        osc.start();
+        osc.stop(now + dur + 0.02);
+      } catch (_) {}
     };
   </script>
 </head>

@@ -373,6 +373,30 @@ class PlayNedGameRegistry {
         'In multiplayer, all answers remain strictly hidden until everyone locks in or time expires.',
       ],
     ),
+    const GameMetadata(
+      id: 'perception_arena',
+      name: 'Perception Arena',
+      tagline: 'Estimate. Predict. Tune. Outperceive.',
+      description:
+          'An original 8-challenge perception arcade testing Count, Track, Angle, Tempo, Split, Color Sense, Shape Balance, and Sequence Recall across Daily, Quick Play, Survival, Ghost, Weekend, Tournament, and real-time Multiplayer Duel & Party modes.',
+      category: 'Perception / Arcade',
+      minPlayers: 1,
+      maxPlayers: 8,
+      supportsLocal: true,
+      supportsOnline: true,
+      supportsTeams: false,
+      estimatedDurationMinutes: 6,
+      accentColor: Color(0xFFD5A84B),
+      backgroundColor: Color(0xFF121210),
+      icon: Icons.visibility_rounded,
+      rulesSummary: [
+        'Master 8 perception disciplines: Count, Track, Angle, Tempo, Split, Color Sense, Shape Balance, and Sequence Recall.',
+        'Accuracy drives up to 88% of your 1,000-point score per round, with a small precision speed bonus.',
+        'Daily Challenge puts every player worldwide on the exact same 8-game gauntlet (8,000 pts max).',
+        'Survival Mode starts at 100 HP with escalating difficulty; Ghost Challenges let friends compare skills asynchronously.',
+        'Duel (2P) and Party (2–8P) keep opponent submissions hidden until everyone locks in.',
+      ],
+    ),
   ];
 
   static const List<String> categories = [
@@ -419,7 +443,9 @@ class PlayNedGameRegistry {
         case 'Word & Puzzle':
           return cat.contains('word') ||
               cat.contains('puzzle') ||
-              g.id == 'hangman';
+              cat.contains('perception') ||
+              g.id == 'hangman' ||
+              g.id == 'perception_arena';
         case 'Sports':
           return cat.contains('sport') || g.id == 'cricket';
         case 'Casual':

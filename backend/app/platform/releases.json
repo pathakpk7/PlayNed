@@ -1,0 +1,84 @@
+{
+  "latest_version": "1.5.0",
+  "min_supported_version": "1.4.0",
+  "min_backend_api_version": "1.4.0",
+  "current_release": {
+    "version": "1.5.0",
+    "release_date": "2026-12-07",
+    "change_category": "minor",
+    "mandatory": false,
+    "title": "Perception Arena & Centralized Release Center",
+    "release_notes": [
+      "Added Perception Arena with 8 original visual, spatial, geometric, auditory, and memory challenges.",
+      "Added Daily Challenge, Quick Play, Unlimited, Skill Training, Survival (100 HP), Ghost Challenges, Weekend Events, Tournaments, and Duel/Party multiplayer.",
+      "Introduced PlayNed Centralized Update Manager & Release Center across Web, PWA, Android, iOS, and Desktop."
+    ],
+    "compatibility": {
+      "min_client_version": "1.4.0",
+      "api_version": "v1"
+    },
+    "platforms": {
+      "web": {
+        "delivery": "asset_reload",
+        "supports_in_app_update": true,
+        "instructions": "Reload safely between matches to load the latest PlayNed web bundle."
+      },
+      "pwa": {
+        "delivery": "service_worker",
+        "supports_in_app_update": true,
+        "instructions": "Service worker downloads updated assets in the background and activates when you accept Update Now."
+      },
+      "android": {
+        "delivery": "store_or_apk",
+        "supports_in_app_update": false,
+        "instructions": "Update via Play Store / WebAPK refresh or install the latest APK release while preserving local progress."
+      },
+      "ios": {
+        "delivery": "app_store_or_pwa",
+        "supports_in_app_update": false,
+        "instructions": "Update through the App Store or reload your Home Screen PWA."
+      },
+      "desktop": {
+        "delivery": "release_package",
+        "supports_in_app_update": false,
+        "instructions": "Download the latest signed desktop release package from PlayNed Releases; user data and settings remain intact."
+      }
+    }
+  },
+  "releases": [
+    {
+      "version": "1.5.0",
+      "release_date": "2026-12-07",
+      "change_category": "minor",
+      "mandatory": false,
+      "title": "Perception Arena & Centralized Release Center",
+      "release_notes": [
+        "Added Perception Arena with 8 original perception challenges (Count, Track, Angle, Tempo, Split, Color Sense, Shape Balance, Sequence Recall).",
+        "Added Daily Challenge, Survival Mode, Ghost Challenges, Skill Radar Profiles, XP/Levels, Achievements, and Leaderboards.",
+        "Added Centralized PlayNed Update Manager, Release Center dashboard, and tagged release CI/CD workflow."
+      ]
+    },
+    {
+      "version": "1.4.3",
+      "release_date": "2026-11-28",
+      "change_category": "patch",
+      "mandatory": false,
+      "title": "DeepDive Trivia & Tactile Arcade Polish",
+      "release_notes": [
+        "Launched DeepDive rare-answer trivia across solo and multiplayer rooms.",
+        "Improved Claymorphic/Neumorphic carousel responsiveness and PWA standalone mode."
+      ]
+    },
+    {
+      "version": "1.4.0",
+      "release_date": "2026-11-10",
+      "change_category": "minor",
+      "mandatory": false,
+      "title": "Multiplayer Party Expansion",
+      "release_notes": [
+        "Added Spyfall, Mafia / Werewolf, Bluff, and Raja Mantri Chor Sipahi.",
+        "Unified WebSocket room gateway with privacy-preserving state filtering."
+      ]
+    }
+  ]
+}

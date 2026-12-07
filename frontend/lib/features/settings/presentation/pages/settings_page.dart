@@ -5,6 +5,8 @@ import 'package:hangman_reimagined/features/auth/presentation/providers/auth_pro
 import 'package:hangman_reimagined/platform/theme/playned_design_tokens.dart';
 import 'package:hangman_reimagined/platform/presentation/widgets/platform_app_bar.dart';
 import 'package:hangman_reimagined/platform/presentation/widgets/playned_components.dart';
+import 'package:hangman_reimagined/platform/presentation/widgets/release_center_dialog.dart';
+import 'package:hangman_reimagined/platform/services/update_manager_service.dart';
 
 class SettingsPage extends ConsumerStatefulWidget {
   const SettingsPage({super.key});
@@ -138,14 +140,36 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   children: [
                     ListTile(
                       title: Text("App Version", style: PlayNedTokens.body.copyWith(fontWeight: FontWeight.w600)),
-                      trailing: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: PlayNedTokens.surfaceElevated,
-                          borderRadius: BorderRadius.circular(PlayNedTokens.radiusXs),
-                          border: Border.all(color: PlayNedTokens.border),
-                        ),
-                        child: Text("v1.4.3", style: PlayNedTokens.metadata.copyWith(color: PlayNedTokens.brandGold)),
+                      subtitle: Text(
+                        ref.watch(updateManagerProvider).hasUpdate
+                            ? "Update available: v${ref.watch(updateManagerProvider).latestVersion}"
+                            : "Up to date (Release Center)",
+                        style: PlayNedTokens.bodyMuted.copyWith(fontSize: 11.5),
+                      ),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: PlayNedTokens.surfaceElevated,
+                              borderRadius: BorderRadius.circular(PlayNedTokens.radiusXs),
+                              border: Border.all(color: PlayNedTokens.border),
+                            ),
+                            child: Text(
+                              "v${UpdateManagerService.installedVersion}",
+                              style: PlayNedTokens.metadata.copyWith(color: PlayNedTokens.brandGold),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          TextButton(
+                            onPressed: () => ReleaseCenterDialog.show(context),
+                            child: Text(
+                              "Release Center",
+                              style: PlayNedTokens.metadata.copyWith(color: PlayNedTokens.brandElectric),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                     _buildDivider(),

@@ -74,6 +74,8 @@ class GameCardVisual extends StatelessWidget {
         return _HigherOrLowerVisual(accentColor: accentColor, isHovered: isHovered);
       case 'deepdive':
         return _DeepDiveVisual(accentColor: accentColor, isHovered: isHovered);
+      case 'perception_arena':
+        return _PerceptionArenaVisual(accentColor: accentColor, isHovered: isHovered);
       default:
         return Center(
           child: Icon(Icons.sports_esports, size: 36, color: accentColor.withOpacity(0.5)),
@@ -1587,6 +1589,66 @@ class _DeepDiveVisual extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 16. Perception Arena Card Visual: Precision Reticle & 8-Discipline Tag
+class _PerceptionArenaVisual extends StatelessWidget {
+  final Color accentColor;
+  final bool isHovered;
+
+  const _PerceptionArenaVisual({required this.accentColor, required this.isHovered});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: 50,
+                height: 50,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: accentColor.withOpacity(isHovered ? 0.24 : 0.14),
+                  border: Border.all(color: accentColor.withOpacity(0.7), width: 1.8),
+                ),
+                child: Icon(Icons.visibility_rounded, size: 24, color: accentColor),
+              ),
+              const SizedBox(width: 12),
+              Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '8 CHALLENGES',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.9,
+                      color: accentColor,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    'Count • Track • Angle\nTempo • Split • Color',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 10.5,
+                      color: PlayNedTokens.textSecondary,
+                      height: 1.35,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

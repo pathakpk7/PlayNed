@@ -18,6 +18,7 @@ import '../widgets/playned_components.dart';
 import '../widgets/playned_glyph.dart';
 import '../widgets/playned_logo.dart';
 import '../widgets/playned_motion_primitives.dart';
+import '../widgets/release_center_dialog.dart';
 
 class PlatformHomePage extends ConsumerStatefulWidget {
   const PlatformHomePage({super.key});
@@ -129,6 +130,7 @@ class _PlatformHomePageState extends ConsumerState<PlatformHomePage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    const PlayNedUpdateBanner(),
                     // 1. HERO SECTION (Clay + Neu + Skeuo Console)
                     _buildHeroSection(context),
 

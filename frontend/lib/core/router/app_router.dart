@@ -32,6 +32,14 @@ import '../../games/deepdive/screens/multiplayer_lobby_screen.dart';
 import '../../games/deepdive/screens/multiplayer_game_screen.dart';
 import '../../games/deepdive/screens/leaderboard_screen.dart';
 import '../../games/deepdive/screens/player_statistics_screen.dart';
+import '../../games/perception_arena/screens/perception_home_screen.dart';
+import '../../games/perception_arena/screens/perception_challenges_screen.dart';
+import '../../games/perception_arena/screens/perception_gameplay_screen.dart';
+import '../../games/perception_arena/screens/perception_daily_screen.dart';
+import '../../games/perception_arena/screens/perception_modes_screen.dart';
+import '../../games/perception_arena/screens/perception_profile_screen.dart';
+import '../../games/perception_arena/screens/perception_leaderboard_screen.dart';
+import '../../games/perception_arena/screens/perception_multiplayer_screen.dart';
 import '../../features/home/presentation/pages/home_page.dart';
 import '../../features/game/presentation/pages/game_page.dart';
 import '../../features/game/presentation/pages/level_map_page.dart';
@@ -534,6 +542,68 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/games/deepdive/stats',
       builder: (context, state) => const DeepDivePlayerStatisticsScreen(),
+    ),
+
+    // Perception Arena
+    GoRoute(
+      path: '/games/perception_arena/hub',
+      builder: (context, state) => const PerceptionHomeScreen(),
+    ),
+    GoRoute(
+      path: '/games/perception_arena/challenges',
+      builder: (context, state) {
+        final training = state.uri.queryParameters['training'] == 'true';
+        return PerceptionChallengesScreen(trainingMode: training);
+      },
+    ),
+    GoRoute(
+      path: '/games/perception_arena/daily',
+      builder: (context, state) => const PerceptionDailyScreen(),
+    ),
+    GoRoute(
+      path: '/games/perception_arena/play',
+      builder: (context, state) {
+        final mode = state.uri.queryParameters['mode'] ?? 'quick_play';
+        final game = state.uri.queryParameters['game'];
+        final diff = state.uri.queryParameters['difficulty'] ?? 'medium';
+        final rounds = int.tryParse(state.uri.queryParameters['rounds'] ?? '3') ?? 3;
+        final replay = state.uri.queryParameters['replay'] == 'true';
+        final ghost = state.uri.queryParameters['ghost'];
+        final tournament = state.uri.queryParameters['tournament'];
+        return PerceptionGameplayScreen(
+          mode: mode,
+          gameId: game,
+          difficulty: diff,
+          numRounds: rounds,
+          replay: replay,
+          ghostCode: ghost,
+          tournamentId: tournament,
+        );
+      },
+    ),
+    GoRoute(
+      path: '/games/perception_arena/modes',
+      builder: (context, state) {
+        final tab = state.uri.queryParameters['tab'] ?? 'ghost';
+        final code = state.uri.queryParameters['code'];
+        return PerceptionModesScreen(initialTab: tab, initialGhostCode: code);
+      },
+    ),
+    GoRoute(
+      path: '/games/perception_arena/profile',
+      builder: (context, state) => const PerceptionProfileScreen(),
+    ),
+    GoRoute(
+      path: '/games/perception_arena/leaderboard',
+      builder: (context, state) => const PerceptionLeaderboardScreen(),
+    ),
+    GoRoute(
+      path: '/games/perception_arena/multiplayer',
+      builder: (context, state) {
+        final room = state.uri.queryParameters['room'] ?? '';
+        final pid = state.uri.queryParameters['pid'];
+        return PerceptionMultiplayerScreen(roomCode: room, localPlayerId: pid);
+      },
     ),
 
     // Hangman Reimagined Dedicated Views (Preserved 100%)

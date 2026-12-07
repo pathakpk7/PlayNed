@@ -81,6 +81,8 @@ class GameMetadata {
         return Icons.rotate_right;
       case 'waves':
         return Icons.waves;
+      case 'visibility':
+        return Icons.visibility_rounded;
       case 'swap_vert':
       case 'unfold_more':
         return Icons.unfold_more;

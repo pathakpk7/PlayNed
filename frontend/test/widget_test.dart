@@ -9,11 +9,11 @@ void main() {
     await tester.pumpAndSettle();
 
     // Verify PlayNed branding & hero headline is rendered
-    expect(find.text('PLAYNED'), findsWidgets);
-    expect(find.text('ONE PLATFORM.\nMANY WAYS TO PLAY.'), findsOneWidget);
+    expect(find.text('PlayNed'), findsWidgets);
+    expect(find.text('One platform, endless ways to play'), findsOneWidget);
 
-    // Verify all 13 launch games are in the registry
-    expect(PlayNedGameRegistry.allGames.length, 13);
+    // Verify all launch games are in the registry
+    expect(PlayNedGameRegistry.allGames.length, 16);
     expect(find.text('Hangman Reimagined'), findsWidgets);
     expect(find.text('Dots & Boxes'), findsWidgets);
     expect(find.text('Quoridor'), findsWidgets);

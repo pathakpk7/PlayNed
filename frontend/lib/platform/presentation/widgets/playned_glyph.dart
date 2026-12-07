@@ -63,6 +63,8 @@ class PlayNedGlyph extends StatelessWidget {
       glyph = PlayNedIconType.browseGrid;
     } else if (lower.contains('deepdive')) {
       glyph = PlayNedIconType.bolt;
+    } else if (lower.contains('perception')) {
+      glyph = PlayNedIconType.aboutSpark;
     } else if (lower.contains('higher')) {
       glyph = PlayNedIconType.layersStack;
     } else if (lower.contains('hangman')) {

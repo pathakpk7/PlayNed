@@ -177,6 +177,8 @@ class _PlatformRoomLobbyPageState extends ConsumerState<PlatformRoomLobbyPage> {
       context.go('/games/higher_or_lower/play?mode=online&room=${room.roomCode}&pid=${_getLocalPlayerId()}');
     } else if (gameId == 'deepdive') {
       context.go('/games/deepdive/multiplayer?room=${room.roomCode}&pid=${_getLocalPlayerId()}');
+    } else if (gameId == 'perception_arena') {
+      context.go('/games/perception_arena/multiplayer?room=${room.roomCode}&pid=${_getLocalPlayerId()}');
     }
   }
 

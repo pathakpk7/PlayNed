@@ -3,14 +3,15 @@ from fastapi.middleware.cors import CORSMiddleware
 from backend.app.config import settings
 from backend.app.database import engine, Base, init_db
 from backend.app.games.deepdive import models as deepdive_models  # noqa: F401
-from backend.app.routers import auth, game, profile, codex, multiplayer, platform_games, platform_rooms, platform_ws, stats, deepdive
+from backend.app.games.perception_arena import models as perception_models  # noqa: F401
+from backend.app.routers import auth, game, profile, codex, multiplayer, platform_games, platform_rooms, platform_ws, stats, deepdive, perception, platform_updates
 
 # Initialize Database Tables & Migrations
 init_db()
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
-    version="1.4.3",
+    version="1.5.0",
     docs_url="/docs",
     redoc_url="/redoc"
 )
@@ -37,13 +38,15 @@ app.include_router(platform_rooms.router, prefix=settings.API_V1_STR)
 app.include_router(platform_ws.router, prefix=settings.API_V1_STR)
 app.include_router(stats.router, prefix=settings.API_V1_STR)
 app.include_router(deepdive.router, prefix=settings.API_V1_STR)
+app.include_router(perception.router, prefix=settings.API_V1_STR)
+app.include_router(platform_updates.router, prefix=settings.API_V1_STR)
 
 @app.get("/")
 def root():
     return {
         "status": "online",
         "app": "PlayNed 2D Multiplayer Game Platform",
-        "version": "1.4.3",
+        "version": "1.5.0",
         "docs": "/docs"
     }
 

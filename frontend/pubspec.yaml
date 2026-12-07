@@ -1,7 +1,7 @@
 name: hangman_reimagined
 description: "Hangman Reimagined - A modern, polished, strategic word discovery game."
 publish_to: 'none'
-version: 1.4.3+1
+version: 1.5.0+1
 
 environment:
   sdk: '>=3.0.0 <4.0.0'

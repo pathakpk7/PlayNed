@@ -53,7 +53,7 @@ def test_invalid_moves():
     state = engine.apply_move(state, "p1", {"board": 0, "cell": 4})
     
     # 2. P2 tries to play in wrong board (e.g. Board 1 instead of Board 4)
-    with pytest.raises(ValueError, match="Illegal move: You must play in Board 4"):
+    with pytest.raises(ValueError, match="you must play in Board 4"):
         engine.apply_move(state, "p2", {"board": 1, "cell": 0})
         
     # P2 plays valid move in Board 4, cell 0 -> sends P1 to Board 0

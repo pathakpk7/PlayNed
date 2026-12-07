@@ -537,7 +537,8 @@ def test_13_endless_dive_quick_dive_stats_and_websocket_sync():
         upd2_a = ws2.receive_json()
         assert upd2_a["room"]["match_state"]["phase"] == "QUESTION_ACTIVE"
         assert upd2_a["room"]["match_state"]["submitted_player_ids"] == ["ws_p1"]
-        assert ans_a not in str(upd2_a["room"]["match_state"])
+        assert upd2_a["room"]["match_state"].get("my_submitted_answer") is None
+        assert "submissions" not in upd2_a["room"]["match_state"]
 
         ws2.send_json({"type": "deepdive.submit_answer", "answer": ans_b})
         rev1 = ws1.receive_json()

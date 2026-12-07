@@ -31,6 +31,7 @@ KNOWN_SECTIONS = {
     "mafia": ["classic", "local_pass_and_play", "multiplayer"],
     "higher_or_lower": ["classic", "quick", "extended", "local_pass_and_play", "multiplayer"],
     "deepdive": ["daily", "quick", "category", "endless", "friend_challenge", "party"],
+    "perception_arena": ["daily", "quick_play", "unlimited", "skill_training", "survival", "ghost", "duel", "party", "weekend", "tournament"],
 }
 
 @router.post("/record", response_model=GameSectionStatItem)

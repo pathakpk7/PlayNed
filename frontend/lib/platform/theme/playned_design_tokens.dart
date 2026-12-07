@@ -54,6 +54,7 @@ class PlayNedTokens {
   static const Color accentMafia = Color(0xFFEF4444);
   static const Color accentHigherOrLower = Color(0xFF818CF8);
   static const Color accentDeepDive = Color(0xFF0EA5E9);
+  static const Color accentPerceptionArena = Color(0xFFD5A84B);
 
   static Color getGameAccent(String gameId) {
     switch (gameId.toLowerCase()) {
@@ -93,6 +94,8 @@ class PlayNedTokens {
         return accentHigherOrLower;
       case 'deepdive':
         return accentDeepDive;
+      case 'perception_arena':
+        return accentPerceptionArena;
       default:
         return brandGold;
     }

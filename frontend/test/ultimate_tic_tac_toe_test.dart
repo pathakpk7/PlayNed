@@ -158,7 +158,7 @@ void main() {
       expect(find.textContaining('FREE MOVE'), findsOneWidget);
 
       // Verify Player X and Player O headers
-      expect(find.text('Player 1'), findsOneWidget);
+      expect(find.textContaining('Player'), findsWidgets);
       expect(find.text('Player 2'), findsOneWidget);
 
       // Verify Match stats

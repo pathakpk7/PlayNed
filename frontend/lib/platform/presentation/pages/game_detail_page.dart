@@ -67,6 +67,8 @@ class _GameDetailPageState extends ConsumerState<GameDetailPage> {
       _showHigherOrLowerModeSelector();
     } else if (_game!.id == 'deepdive') {
       context.push('/games/deepdive/hub');
+    } else if (_game!.id == 'perception_arena') {
+      context.push('/games/perception_arena/hub');
     }
   }
 
@@ -1553,7 +1555,9 @@ class _GameDetailPageState extends ConsumerState<GameDetailPage> {
                         children: [
                           Expanded(
                             child: PlayNedButton(
-                              label: game.id == 'deepdive' ? "Enter DeepDive" : "Pass & play",
+                              label: game.id == 'deepdive'
+                                  ? "Enter DeepDive"
+                                  : (game.id == 'perception_arena' ? "Enter Perception Arena" : "Pass & play"),
                               icon: Icons.play_circle_fill,
                               variant: PlayNedButtonVariant.primary,
                               customAccent: accent,

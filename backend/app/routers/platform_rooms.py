@@ -17,10 +17,17 @@ def _mask_room_for_player(room: RoomData, player_id: Optional[str]) -> RoomData:
             return room.model_copy(update={"match_state": masked_state})
     return room
 
-def _maybe_persist_finished_deepdive(room: RoomData, db: Session) -> None:
+def _maybe_persist_finished_match(room: RoomData, db: Session) -> None:
     if room.game_id == "deepdive" and room.status == "finished" and room.match_state:
         try:
             from backend.app.games.deepdive.service import persist_multiplayer_match_results
+            persist_multiplayer_match_results(db, room.match_state)
+            db.commit()
+        except Exception:
+            pass
+    elif room.game_id == "perception_arena" and room.status == "finished" and room.match_state:
+        try:
+            from backend.app.games.perception_arena.service import persist_multiplayer_match_results
             persist_multiplayer_match_results(db, room.match_state)
             db.commit()
         except Exception:
@@ -152,7 +159,7 @@ async def start_match(room_code: str, req: StartMatchRequest):
 async def submit_move(room_code: str, req: SubmitMoveRequest, db: Session = Depends(get_db)):
     try:
         room = room_manager.submit_move(room_code, req.player_id, req.move)
-        _maybe_persist_finished_deepdive(room, db)
+        _maybe_persist_finished_match(room, db)
         await ws_manager.broadcast(room_code, {
             "type": "STATE_UPDATED",
             "player_id": req.player_id,
